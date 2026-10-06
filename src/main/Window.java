@@ -1,17 +1,15 @@
 package main;
 
-import javax.swing.*;
+import javax.swing.JFrame;
+import javax.swing.WindowConstants;
 
 public class Window {
-    public final JFrame view;
+    private final JFrame view;
 
-    public Window(){
-        this.view = new JFrame();
-        view.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        view.setResizable(false);
-        view.setTitle("2D adventure");
-        view.setLocationRelativeTo(null);
-        view.setVisible(true);
+    public Window() {
+        this.view = new JFrame("2D Adventure");
+        this.view.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        this.view.setResizable(false);
     }
 
     public void addGamePanel(GamePanel g) {
@@ -20,5 +18,7 @@ public class Window {
 
     public void packView() {
         this.view.pack();
+        this.view.setLocationRelativeTo(null);
+        this.view.setVisible(true);
     }
 }
