@@ -2,6 +2,11 @@ package main;
 
 import javax.swing.JPanel;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
+
+import entity.Entity;
+import entity.Player;
 import entity.Vector2D;
 
 /**
@@ -17,10 +22,9 @@ public class GamePanel extends JPanel implements Runnable {
     public static final int SCREEN_HEIGHT = TILE_SIZE * MAX_SCREEN_ROW;
     private final double FPS = 60;
     private Thread gameThread;
-    private Vector2D position;
-    private Vector2D velocity;
-    private double speed;
     private KeyHandler keyHandler;
+    private List<Entity> entities;
+    private Player player;
 
     public GamePanel() {
         this.setPreferredSize(new Dimension(SCREEN_WIDTH, SCREEN_HEIGHT));
@@ -29,9 +33,15 @@ public class GamePanel extends JPanel implements Runnable {
         this.keyHandler = new KeyHandler();
         this.addKeyListener(this.keyHandler);
         this.setFocusable(true);
-        this.position = new Vector2D(50, 50);
-        this.velocity = new Vector2D(0, 0);
-        this.speed = 5;
+        this.entities = new ArrayList<>();
+        this.player = new Player(
+                new Vector2D(50, 50),
+                new Vector2D(0, 0),
+                5.0,
+                this,
+                this.keyHandler
+        );
+        this.entities.add(this.player);
     }
 
     /**
@@ -66,13 +76,8 @@ public class GamePanel extends JPanel implements Runnable {
      * Méthode qui met à jour les données du jeu
      */
     public void update(){
-        double dx = this.keyHandler.getRight() - this.keyHandler.getLeft();
-        double dy = this.keyHandler.getDown() - this.keyHandler.getUp();
-        this.velocity.setVector2D(dx, dy);
-        if (this.velocity.length() > 0) {
-            this.velocity.normalize();
-            this.velocity.multiply(this.speed);
-            this.position.add(this.velocity);
+        for(Entity entity : this.entities){
+            entity.update();
         }
     }
 
@@ -82,11 +87,8 @@ public class GamePanel extends JPanel implements Runnable {
      */
     public void paintComponent(Graphics g){
         super.paintComponent(g);
-        Graphics2D g2d = (Graphics2D) g;
-        int screenX = (int) Math.round(this.position.getX());
-        int screenY = (int) Math.round(this.position.getY());
-        g2d.setColor(Color.PINK);
-        g2d.fillRect(screenX, screenY, TILE_SIZE, TILE_SIZE);
-        g2d.dispose();
+        for(Entity entity : this.entities){
+            entity.render(g);
+        }
     }
 }
