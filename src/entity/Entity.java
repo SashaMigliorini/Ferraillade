@@ -1,7 +1,6 @@
 package entity;
 
-import main.GamePanel;
-import java.awt.*;
+import java.awt.Graphics2D;
 
 /**
  * Classe abstraite des entités du jeu
@@ -10,13 +9,11 @@ public abstract class Entity {
     private Vector2D position;
     private Vector2D velocity;
     private double speed;
-    private GamePanel gamePanel;
 
-    public Entity(Vector2D position, Vector2D velocity, double speed, GamePanel gamePanel) {
+    public Entity(Vector2D position, Vector2D velocity, double speed) {
         this.position = position;
         this.velocity = velocity;
         this.speed = speed;
-        this.gamePanel = gamePanel;
     }
 
     /**
@@ -50,7 +47,7 @@ public abstract class Entity {
 
     /**
      * Affiche l'entité à l'écran
-     * @param g l'objet à afficher
+     * @param g2 le contexte graphique 2D
      */
-    public abstract void render(Graphics g);
+    public abstract void render(Graphics2D g2);
 }
