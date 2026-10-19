@@ -1,42 +1,45 @@
-package main;
+package world;
 
 import entity.Entity;
 import entity.Player;
-import entity.Vector2D;
+import input.KeyHandler;
+import math.Vector2D;
+import tile.TileManager;
 
 import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.List;
 
 public class World {
-    private final KeyHandler keyHandler;
     private final Player player;
     private final List<Entity> entities;
     private final TileManager tileManager;
+    private int worldWidth;
+    private int worldHeight;
+    private int screenWidth;
+    private int screenHeight;
+    private final CollisionChecker collisionChecker;
 
     public World(KeyHandler keyHandler) {
-        this.keyHandler = keyHandler;
         this.entities = new ArrayList<>();
+        this.tileManager = new TileManager(this);
+        this.collisionChecker = new CollisionChecker(this.tileManager);
         this.player = new Player(
                 new Vector2D(100, 100),
                 new Vector2D(0, 0),
-                5.0
+                5.0,
+                keyHandler,
+                this.collisionChecker
         );
         this.entities.add(this.player);
-        this.tileManager = new TileManager(this);
     }
 
     /**
      * Met à jour les entités du monde
      */
     public void update() {
-        Vector2D inputDir = this.keyHandler.getDirection();
-        this.player.update(inputDir);
-
         for (Entity entity : this.entities) {
-            if (entity != this.player) {
-                entity.update();
-            }
+            entity.update();
         }
     }
 

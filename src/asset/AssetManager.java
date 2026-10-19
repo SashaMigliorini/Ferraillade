@@ -1,4 +1,4 @@
-package main;
+package asset;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;

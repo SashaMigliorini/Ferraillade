@@ -1,13 +1,13 @@
 package entity;
 
-import main.AssetManager;
+import asset.AssetManager;
+import input.KeyHandler;
 import main.GamePanel;
+import math.Vector2D;
+import world.CollisionChecker;
 
-import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
-import java.io.IOException;
-import java.util.Objects;
 
 public class Player extends Entity {
     private BufferedImage upImage;
@@ -21,9 +21,13 @@ public class Player extends Entity {
     private String direction;
     private int spriteCounter = 0;
     private int spriteNum = 1;
+    private final KeyHandler keyHandler;
+    private final CollisionChecker collisionChecker;
 
-    public Player(Vector2D position, Vector2D velocity, double speed) {
+    public Player(Vector2D position, Vector2D velocity, double speed, KeyHandler keyHandler, CollisionChecker collisionChecker) {
         super(position, velocity, speed);
+        this.keyHandler = keyHandler;
+        this.collisionChecker = collisionChecker;
         this.getImage();
         this.direction = "up";
     }
@@ -42,16 +46,12 @@ public class Player extends Entity {
         rightImage2 = AssetManager.getImage("/res/boy/boy_right_2.png");
     }
 
+    /**
+     * Met à jour le joueur en fonction des touches pressées
+     */
     @Override
     public void update() {
-
-    }
-
-    /**
-     * Met à jour le joueur en fonction du vecteur de direction fourni
-     * @param inputDirection vecteur de direction (dx, dy)
-     */
-    public void update(Vector2D inputDirection) {
+        Vector2D inputDirection = keyHandler.getDirection();
         double dx = inputDirection.getX();
         double dy = inputDirection.getY();
 
@@ -65,13 +65,12 @@ public class Player extends Entity {
             direction = "right";
         }
 
-        Vector2D vel = getVelocity();
-        vel.setVector2D(dx, dy);
+        getVelocity().setVector2D(dx, dy);
 
-        if (vel.length() > 0) {
-            vel.normalize();
-            vel.multiply(getSpeed());
-            getPosition().add(vel);
+        if (getVelocity().length() > 0) {
+            if (collisionChecker.CheckCollision(this)) {
+                move();
+            }
 
             spriteCounter++;
             if (spriteCounter > 12) {
@@ -79,6 +78,24 @@ public class Player extends Entity {
                 spriteCounter = 0;
             }
         }
+    }
+
+    /**
+     * Calcule et renvoie la position future théorique (N+1)
+     * sans modifier la position réelle de l'entité.
+     *
+     * @return un nouveau Vector2D représentant la coordonnée projetée
+     */
+    public Vector2D getNextPosition() {
+        Vector2D inputDir = this.keyHandler.getDirection();
+        if (inputDir.length() == 0) {
+            return this.getPosition().getVector2D();
+        }
+        inputDir.normalize();
+        inputDir.multiply(this.getSpeed());
+        Vector2D nextPos = this.getPosition().getVector2D();
+        nextPos.add(inputDir);
+        return nextPos;
     }
 
     @Override

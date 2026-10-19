@@ -1,6 +1,7 @@
-package main;
+package input;
 
-import entity.Vector2D;
+import math.Vector2D;
+
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 

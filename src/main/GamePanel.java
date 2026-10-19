@@ -1,5 +1,8 @@
 package main;
 
+import input.KeyHandler;
+import world.World;
+
 import javax.swing.JPanel;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -71,7 +74,7 @@ public class GamePanel extends JPanel implements Runnable {
     @Override
     public void paintComponent(Graphics g) {
         super.paintComponent(g);
-        Graphics2D g2 = (Graphics2D) g;
+        Graphics2D g2 = (Graphics2D) g.create();
         this.world.render(g2);
         g2.dispose();
     }

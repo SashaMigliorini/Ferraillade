@@ -1,4 +1,4 @@
-package entity;
+package math;
 
 /**
  * Classe représentant un vecteur 2D

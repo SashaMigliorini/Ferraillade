@@ -1,0 +1,51 @@
+package world;
+
+import entity.Player;
+import main.GamePanel;
+import math.Vector2D;
+import tile.Tile;
+import tile.TileManager;
+
+import java.awt.Rectangle;
+
+public class CollisionChecker {
+    private final TileManager tileManager;
+
+    public CollisionChecker(TileManager tileManager) {
+        this.tileManager = tileManager;
+    }
+
+    /**
+     * Vérifie si le joueur peut se déplacer vers sa position suivante
+     * @param p le joueur
+     * @return true si la hitbox à la position suivante ne touche aucune tuile solide
+     */
+    public boolean CheckCollision(Player p)
+    {
+        boolean canMove = false;
+        Vector2D pNextPos = p.getNextPosition();
+        Rectangle hitbox = p.getHitbox();
+        double left = pNextPos.getX() + hitbox.x;
+        double top = pNextPos.getY() + hitbox.y;
+        double right = left + hitbox.width - 1;
+        double bottom = top + hitbox.height - 1;
+        canMove = isFree(left, top) && isFree(right, top) && isFree(left, bottom) && isFree(right, bottom);
+        return canMove;
+    }
+
+    /**
+     * Indique si le point (x, y) est sur une tuile traversable
+     * @param x coordonnée x en pixels
+     * @param y coordonnée y en pixels
+     * @return false si la tuile est solide ou hors de la carte
+     */
+    private boolean isFree(double x, double y) {
+        int col = (int) Math.floor(x / GamePanel.TILE_SIZE);
+        int row = (int) Math.floor(y / GamePanel.TILE_SIZE);
+        if (row < 0 || row >= GamePanel.MAX_SCREEN_ROW || col < 0 || col >= GamePanel.MAX_SCREEN_COLUMN) {
+            return false;
+        }
+        Tile tile = tileManager.getTiles()[tileManager.getMapTileNum()[row][col]];
+        return tile == null || !tile.isCollision();
+    }
+}
