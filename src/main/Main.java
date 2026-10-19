@@ -1,5 +1,7 @@
 package main;
 
+import music.PlayerMusic;
+
 import javax.swing.SwingUtilities;
 
 public class Main {
@@ -10,6 +12,7 @@ public class Main {
             window.addGamePanel(gamePanel);
             window.packView();
             gamePanel.startGameThread();
+            new PlayerMusic();
         });
     }
 }

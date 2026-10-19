@@ -36,14 +36,14 @@ public class Player extends Entity {
      * Méthode qui attribue les images au Player
      */
     public void getImage() {
-        upImage = AssetManager.getImage("/res/boy/boy_up_1.png");
-        upImage2 = AssetManager.getImage("/res/boy/boy_up_2.png");
-        downImage = AssetManager.getImage("/res/boy/boy_down_1.png");
-        downImage2 = AssetManager.getImage("/res/boy/boy_down_2.png");
-        leftImage = AssetManager.getImage("/res/boy/boy_left_1.png");
-        leftImage2 = AssetManager.getImage("/res/boy/boy_left_2.png");
-        rightImage = AssetManager.getImage("/res/boy/boy_right_1.png");
-        rightImage2 = AssetManager.getImage("/res/boy/boy_right_2.png");
+        upImage = AssetManager.getImage("/res/ferrailleur/ferrailleur_up_1.png");
+        upImage2 = AssetManager.getImage("/res/ferrailleur/ferrailleur_up_2.png");
+        downImage = AssetManager.getImage("/res/ferrailleur/ferrailleur_down_1.png");
+        downImage2 = AssetManager.getImage("/res/ferrailleur/ferrailleur_down_2.png");
+        leftImage = AssetManager.getImage("/res/ferrailleur/ferrailleur_left_1.png");
+        leftImage2 = AssetManager.getImage("/res/ferrailleur/ferrailleur_left_2.png");
+        rightImage = AssetManager.getImage("/res/ferrailleur/ferrailleur_right_1.png");
+        rightImage2 = AssetManager.getImage("/res/ferrailleur/ferrailleur_right_2.png");
     }
 
     /**

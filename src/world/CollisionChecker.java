@@ -42,10 +42,11 @@ public class CollisionChecker {
     private boolean isFree(double x, double y) {
         int col = (int) Math.floor(x / GamePanel.TILE_SIZE);
         int row = (int) Math.floor(y / GamePanel.TILE_SIZE);
-        if (row < 0 || row >= GamePanel.MAX_SCREEN_ROW || col < 0 || col >= GamePanel.MAX_SCREEN_COLUMN) {
+        int[][] map = tileManager.getMapTileNum();
+        if (row < 0 || row >= map.length || col < 0 || col >= map[row].length) {
             return false;
         }
-        Tile tile = tileManager.getTiles()[tileManager.getMapTileNum()[row][col]];
+        Tile tile = tileManager.getTiles()[map[row][col]];
         return tile == null || !tile.isCollision();
     }
 }

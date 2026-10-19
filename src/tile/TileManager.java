@@ -5,34 +5,42 @@ import main.GamePanel;
 import world.World;
 
 import java.awt.Graphics2D;
+import java.io.BufferedReader;
 import java.io.InputStream;
-import java.util.Scanner;
+import java.io.InputStreamReader;
+import java.util.List;
 
 public class TileManager {
     private World world;
     private Tile[] tiles;
-    private int[][] mapTileNum;
+    private int[][] mapTileNum = new int[0][0];
 
     public TileManager(World world) {
         this.world = world;
         this.tiles = new Tile[16];
-        this.mapTileNum = new int[GamePanel.MAX_SCREEN_ROW][GamePanel.MAX_SCREEN_COLUMN];
 
         this.getTilesImages();
-        this.loadMap("/res/map/map.txt");
+        this.loadMap("/res/map/bl2.txt");
     }
 
     public void getTilesImages() {
         tiles[0] = new Tile();
-        tiles[0].setImage(AssetManager.getImage("/res/tiles/ground.png"));
+        tiles[0].setImage(AssetManager.getImage("/res/tiles/deserticGround.png"));
 
         tiles[1] = new Tile();
-        tiles[1].setImage(AssetManager.getImage("/res/tiles/brick.png"));
+        tiles[1].setImage(AssetManager.getImage("/res/tiles/deserticWall.png"));
         tiles[1].setCollision(true);
 
         tiles[2] = new Tile();
-        tiles[2].setImage(AssetManager.getImage("/res/tiles/water.png"));
+        tiles[2].setImage(AssetManager.getImage("/res/tiles/slag.png"));
         tiles[2].setCollision(true);
+
+        tiles[3] = new Tile();
+        tiles[3].setImage(AssetManager.getImage("/res/tiles/hyperionWall.png"));
+        tiles[3].setCollision(true);
+
+        tiles[4] = new Tile();
+        tiles[4].setImage(AssetManager.getImage("/res/tiles/hyperionGround.png"));
     }
 
     public void loadMap(String filePath) {
@@ -42,10 +50,15 @@ public class TileManager {
             return;
         }
 
-        try (Scanner scanner = new Scanner(fileStream)) {
-            for (int row = 0; row < GamePanel.MAX_SCREEN_ROW; row++) {
-                for (int col = 0; col < GamePanel.MAX_SCREEN_COLUMN; col++) {
-                    mapTileNum[row][col] = scanner.nextInt();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(fileStream))) {
+            List<String> lines = reader.lines().filter(line -> !line.isBlank()).toList();
+            // La largeur de la carte est celle de la 1re ligne : les valeurs en trop sur les lignes suivantes sont ignorées
+            int maxCol = lines.get(0).trim().split("\\s+").length;
+            mapTileNum = new int[lines.size()][maxCol];
+            for (int row = 0; row < lines.size(); row++) {
+                String[] values = lines.get(row).trim().split("\\s+");
+                for (int col = 0; col < maxCol; col++) {
+                    mapTileNum[row][col] = Integer.parseInt(values[col]);
                 }
             }
         } catch (Exception e) {
@@ -54,8 +67,8 @@ public class TileManager {
     }
 
     public void render(Graphics2D g2) {
-        for (int row = 0; row < GamePanel.MAX_SCREEN_ROW; row++) {
-            for (int col = 0; col < GamePanel.MAX_SCREEN_COLUMN; col++) {
+        for (int row = 0; row < mapTileNum.length; row++) {
+            for (int col = 0; col < mapTileNum[row].length; col++) {
                 int tileNum = mapTileNum[row][col];
                 int x = col * GamePanel.TILE_SIZE;
                 int y = row * GamePanel.TILE_SIZE;
