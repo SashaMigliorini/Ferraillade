@@ -9,6 +9,9 @@ import world.CollisionChecker;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
+/**
+ * Joueur contrôlé au clavier
+ */
 public class Player extends Entity {
     private BufferedImage upImage;
     private BufferedImage downImage;

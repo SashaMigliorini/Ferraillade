@@ -10,6 +10,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.List;
 
+/**
+ * Gestionnaire des tuiles et de la carte du monde
+ */
 public class TileManager {
     private World world;
     private Tile[] tiles;
@@ -23,6 +26,9 @@ public class TileManager {
         this.loadMap("/res/map/bl2.txt");
     }
 
+    /**
+     * Méthode qui attribue les images et les collisions à chaque type de tuile
+     */
     public void getTilesImages() {
         tiles[0] = new Tile();
         tiles[0].setImage(AssetManager.getImage("/res/tiles/deserticGround.png"));
@@ -43,6 +49,10 @@ public class TileManager {
         tiles[4].setImage(AssetManager.getImage("/res/tiles/hyperionGround.png"));
     }
 
+    /**
+     * Charge la carte depuis un fichier texte de numéros de tuiles séparés par des espaces
+     * @param filePath le chemin absolu de la ressource dans le classpath
+     */
     public void loadMap(String filePath) {
         InputStream fileStream = getClass().getResourceAsStream(filePath);
         if (fileStream == null) {
@@ -66,6 +76,10 @@ public class TileManager {
         }
     }
 
+    /**
+     * Dessine toutes les tuiles de la carte
+     * @param g2 le contexte graphique 2D
+     */
     public void render(Graphics2D g2) {
         for (int row = 0; row < mapTileNum.length; row++) {
             for (int col = 0; col < mapTileNum[row].length; col++) {
@@ -80,10 +94,18 @@ public class TileManager {
         }
     }
 
+    /**
+     * Getter des types de tuiles, indexés par leur numéro
+     * @return un tableau de Tile
+     */
     public Tile[] getTiles() {
         return tiles;
     }
 
+    /**
+     * Getter de la carte
+     * @return le numéro de tuile de chaque case, indexé par [ligne][colonne]
+     */
     public int[][] getMapTileNum() {
         return mapTileNum;
     }

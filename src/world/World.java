@@ -1,7 +1,9 @@
 package world;
 
 import entity.Entity;
+import entity.Monstre;
 import entity.Player;
+import graphe.Graphe;
 import input.KeyHandler;
 import main.GamePanel;
 import math.Vector2D;
@@ -11,6 +13,9 @@ import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Monde du jeu : la carte, le joueur et les autres entités
+ */
 public class World {
     private final Player player;
     private final List<Entity> entities;
@@ -20,11 +25,13 @@ public class World {
     private int screenWidth;
     private int screenHeight;
     private final CollisionChecker collisionChecker;
+    private final Graphe graphe;
 
     public World(KeyHandler keyHandler) {
         this.entities = new ArrayList<>();
         this.tileManager = new TileManager(this);
         this.collisionChecker = new CollisionChecker(this.tileManager);
+        this.graphe = new Graphe(this.tileManager);
         this.player = new Player(
                 new Vector2D(GamePanel.TILE_SIZE * 10, GamePanel.TILE_SIZE * 10),
                 new Vector2D(0, 0),
@@ -33,6 +40,14 @@ public class World {
                 this.collisionChecker
         );
         this.entities.add(this.player);
+        // Démarre à l'opposé du joueur (10,10) sur la carte
+        this.entities.add(new Monstre(
+                new Vector2D(GamePanel.TILE_SIZE * 40, GamePanel.TILE_SIZE * 40),
+                new Vector2D(0, 0),
+                3.0,
+                this.graphe,
+                this.player
+        ));
     }
 
     /**
@@ -66,7 +81,19 @@ public class World {
         return player;
     }
 
+    /**
+     * getter de l'attribut tileManager
+     * @return un TileManager
+     */
     public TileManager getTileManager() {
         return tileManager;
+    }
+
+    /**
+     * getter de l'attribut graphe
+     * @return un Graphe
+     */
+    public Graphe getGraphe() {
+        return graphe;
     }
 }

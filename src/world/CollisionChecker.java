@@ -8,6 +8,9 @@ import tile.TileManager;
 
 import java.awt.Rectangle;
 
+/**
+ * Vérifie les collisions entre les entités et les tuiles solides
+ */
 public class CollisionChecker {
     private final TileManager tileManager;
 
