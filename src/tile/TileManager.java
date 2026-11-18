@@ -2,9 +2,11 @@ package tile;
 
 import asset.AssetManager;
 import main.GamePanel;
+import world.Camera;
 import world.World;
 
 import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -32,22 +34,31 @@ public class TileManager {
      */
     public void getTilesImages() {
         tiles[0] = new Tile();
-        tiles[0].setImage(AssetManager.getImage("/res/tiles/deserticGround.png"));
+        tiles[0].setImage(tuile("/res/tiles/deserticGround.png"));
 
         tiles[1] = new Tile();
-        tiles[1].setImage(AssetManager.getImage("/res/tiles/deserticWall.png"));
+        tiles[1].setImage(tuile("/res/tiles/deserticWall.png"));
         tiles[1].setCollision(true);
 
         tiles[2] = new Tile();
-        tiles[2].setImage(AssetManager.getImage("/res/tiles/slag.png"));
+        tiles[2].setImage(tuile("/res/tiles/slag.png"));
         tiles[2].setCollision(true);
 
         tiles[3] = new Tile();
-        tiles[3].setImage(AssetManager.getImage("/res/tiles/hyperionWall.png"));
+        tiles[3].setImage(tuile("/res/tiles/hyperionWall.png"));
         tiles[3].setCollision(true);
 
         tiles[4] = new Tile();
-        tiles[4].setImage(AssetManager.getImage("/res/tiles/hyperionGround.png"));
+        tiles[4].setImage(tuile("/res/tiles/hyperionGround.png"));
+    }
+
+    /**
+     * Charge l'image d'une tuile, mise à l'échelle une fois pour toutes à TILE_SIZE
+     * @param chemin le chemin de l'image dans les ressources
+     * @return l'image prête à être dessinée sans redimensionnement
+     */
+    private static BufferedImage tuile(String chemin) {
+        return AssetManager.getImage(chemin, GamePanel.TILE_SIZE, GamePanel.TILE_SIZE);
     }
 
     /**
@@ -78,18 +89,23 @@ public class TileManager {
     }
 
     /**
-     * Dessine toutes les tuiles de la carte
-     * @param g2 le contexte graphique 2D
+     * Dessine uniquement les tuiles visibles par la caméra (environ 17 x 13 au lieu de toute la carte)
+     * @param g2 le contexte graphique 2D, déjà translaté par la caméra
+     * @param camera la caméra, pour savoir quelles cases sont à l'écran
      */
-    public void render(Graphics2D g2) {
-        for (int row = 0; row < mapTileNum.length; row++) {
-            for (int col = 0; col < mapTileNum[row].length; col++) {
-                int tileNum = mapTileNum[row][col];
-                int x = col * GamePanel.TILE_SIZE;
-                int y = row * GamePanel.TILE_SIZE;
-
-                if (tiles[tileNum] != null && tiles[tileNum].getImage() != null) {
-                    g2.drawImage(tiles[tileNum].getImage(), x, y, GamePanel.TILE_SIZE, GamePanel.TILE_SIZE, null);
+    public void render(Graphics2D g2, Camera camera) {
+        int taille = GamePanel.TILE_SIZE;
+        int ligneDebut = Math.max(0, Math.floorDiv(camera.getY(), taille));
+        int ligneFin = Math.min(mapTileNum.length - 1, Math.floorDiv(camera.getY() + GamePanel.SCREEN_HEIGHT - 1, taille));
+        for (int row = ligneDebut; row <= ligneFin; row++) {
+            int[] ligne = mapTileNum[row];
+            int colonneDebut = Math.max(0, Math.floorDiv(camera.getX(), taille));
+            int colonneFin = Math.min(ligne.length - 1, Math.floorDiv(camera.getX() + GamePanel.SCREEN_WIDTH - 1, taille));
+            for (int col = colonneDebut; col <= colonneFin; col++) {
+                Tile tile = tiles[ligne[col]];
+                if (tile != null && tile.getImage() != null) {
+                    // Image déjà à la taille d'une tuile : copie directe, sans redimensionnement
+                    g2.drawImage(tile.getImage(), col * taille, row * taille, null);
                 }
             }
         }

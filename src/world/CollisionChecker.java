@@ -37,6 +37,16 @@ public class CollisionChecker {
     }
 
     /**
+     * Indique si un point du monde est sur une tuile traversable (utilisé par les balles)
+     * @param x coordonnée x en pixels
+     * @param y coordonnée y en pixels
+     * @return false si la tuile est solide ou hors de la carte
+     */
+    public boolean estLibre(double x, double y) {
+        return isFree(x, y);
+    }
+
+    /**
      * Indique si le point (x, y) est sur une tuile traversable
      * @param x coordonnée x en pixels
      * @param y coordonnée y en pixels

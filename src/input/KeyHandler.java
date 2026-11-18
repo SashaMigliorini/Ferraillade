@@ -9,10 +9,14 @@ import java.awt.event.KeyListener;
  * Classe qui gère la touche pressée
  */
 public class KeyHandler implements KeyListener {
-    private boolean up;
-    private boolean down;
-    private boolean left;
-    private boolean right;
+    // volatile : écrits par le thread Swing, lus par le thread du jeu
+    private volatile boolean up;
+    private volatile boolean down;
+    private volatile boolean left;
+    private volatile boolean right;
+    private volatile boolean afficherFps;
+    // Évite que la répétition automatique de F3 maintenue n'inverse l'affichage en boucle
+    private boolean f3Enfoncee;
 
     @Override
     public void keyTyped(KeyEvent e) {}
@@ -32,6 +36,10 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_D) {
             this.right = true;
         }
+        if (code == KeyEvent.VK_F3 && !this.f3Enfoncee) {
+            this.f3Enfoncee = true;
+            this.afficherFps = !this.afficherFps;
+        }
     }
 
     @Override
@@ -49,6 +57,17 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_D) {
             this.right = false;
         }
+        if (code == KeyEvent.VK_F3) {
+            this.f3Enfoncee = false;
+        }
+    }
+
+    /**
+     * Indique si le compteur de FPS doit être affiché (bascule avec F3)
+     * @return true si le compteur est visible
+     */
+    public boolean isAfficherFps() {
+        return afficherFps;
     }
 
     /**

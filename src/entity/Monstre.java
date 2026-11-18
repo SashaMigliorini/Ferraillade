@@ -1,166 +1,165 @@
 package entity;
 
-import algoparcour.AStar;
-import asset.AssetManager;
-import graphe.Graphe;
+import algoparcour.ChampDeDistances;
 import graphe.Sommet;
 import main.GamePanel;
 import math.Vector2D;
 import ui.BarreDeVie;
+import world.GrilleOccupation;
 
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.image.BufferedImage;
-import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Monstre ennemi du joueur
+ * Monstre ennemi du joueur, dont l'apparence et les caractéristiques viennent de son TypeMonstre.
+ * Il se déplace case par case en descendant le champ de distances vers le joueur,
+ * en réservant chaque case pour ne jamais se superposer à un autre monstre.
  */
 public class Monstre extends Entity {
-    // PV retirés au joueur à chaque attaque
-    private static final int DEGATS = 1;
-    // Nombre de frames entre deux attaques (60 = 1 seconde)
-    private static final int DELAI_ATTAQUE = 60;
-    private BufferedImage upImage;
-    private BufferedImage downImage;
-    private BufferedImage leftImage;
-    private BufferedImage rightImage;
-    private BufferedImage upImage2;
-    private BufferedImage downImage2;
-    private BufferedImage leftImage2;
-    private BufferedImage rightImage2;
-    private String direction;
-    private int spriteCounter = 0;
-    private int spriteNum = 1;
-    private final Graphe graphe;
+    // Allonge de l'attaque autour de la hitbox : un monstre sur une case voisine du joueur peut le frapper
+    private static final int PORTEE_ATTAQUE = GamePanel.TILE_SIZE / 3;
+
+    private final TypeMonstre type;
+    private final AnimationMarche animation;
+    private final ChampDeDistances champ;
+    private final GrilleOccupation occupation;
     private final Player player;
+    private Direction direction = Direction.BAS;
+    // Case où le monstre est posé (ou qu'il vient de quitter pendant un déplacement)
+    private Sommet caseActuelle;
     // Prochaine case à atteindre, null quand le monstre est posé sur une case
     private Sommet cible;
     // Frames restantes avant de pouvoir attaquer à nouveau
     private int recharge = 0;
 
-    public Monstre(Vector2D position, Vector2D velocity, double speed, int pvMax, Graphe graphe, Player player) {
-        super(position, velocity, speed, pvMax);
-        this.graphe = graphe;
-        this.player = player;
-        this.getImage();
-        this.direction = "down";
-    }
-
     /**
-     * Méthode qui attribue les images au Monstre
+     * @param type l'espèce du monstre (sprites, vitesse, PV, dégâts)
+     * @param depart la case de départ, qui doit être libre dans la grille d'occupation
+     * @param champ le champ de distances vers le joueur, partagé par tous les monstres
+     * @param occupation la grille des cases réservées, partagée par tous les monstres
+     * @param player le joueur à attaquer
      */
-    public void getImage() {
-        upImage = AssetManager.getImage("/res/monstre/monstre_up_1.png");
-        upImage2 = AssetManager.getImage("/res/monstre/monstre_up_2.png");
-        downImage = AssetManager.getImage("/res/monstre/monstre_down_1.png");
-        downImage2 = AssetManager.getImage("/res/monstre/monstre_down_2.png");
-        leftImage = AssetManager.getImage("/res/monstre/monstre_left_1.png");
-        leftImage2 = AssetManager.getImage("/res/monstre/monstre_left_2.png");
-        rightImage = AssetManager.getImage("/res/monstre/monstre_right_1.png");
-        rightImage2 = AssetManager.getImage("/res/monstre/monstre_right_2.png");
+    public Monstre(TypeMonstre type, Sommet depart, ChampDeDistances champ, GrilleOccupation occupation, Player player) {
+        super(new Vector2D(depart.getCoordonnees().colonne() * GamePanel.TILE_SIZE,
+                        depart.getCoordonnees().ligne() * GamePanel.TILE_SIZE),
+                new Vector2D(0, 0), type.getVitesse(), type.getPvMax());
+        this.type = type;
+        this.animation = new AnimationMarche(type.getSprites());
+        this.champ = champ;
+        this.occupation = occupation;
+        this.player = player;
+        this.caseActuelle = depart;
+        occupation.occuper(depart, this);
     }
 
     /**
-     * Déplace le monstre case par case vers le joueur, en suivant le chemin calculé par A*
+     * Getter de l'espèce du monstre
+     * @return le TypeMonstre
+     */
+    public TypeMonstre getType() {
+        return type;
+    }
+
+    /**
+     * Déplace le monstre case par case vers le joueur, en suivant le champ de distances
      */
     @Override
     public void update() {
         attaquer();
 
-        // Le chemin n'est recalculé qu'une fois la case cible atteinte : le monstre reste aligné sur la grille
+        // La cible n'est choisie qu'une fois la case précédente atteinte : le monstre reste aligné sur la grille
         if (cible == null) {
-            Sommet depart = graphe.GetSommet(caseDe(getPosition().getY()), caseDe(getPosition().getX()));
-            Sommet arrivee = graphe.GetSommet(caseDuJoueur(true), caseDuJoueur(false));
-            if (depart == null || arrivee == null) {
+            cible = choisirCible();
+            if (cible == null) {
                 return;
             }
-            List<Sommet> chemin = AStar.chercherChemin(depart, arrivee);
-            if (chemin.isEmpty()) {
-                return;
-            }
-            cible = chemin.get(0);
+            occupation.occuper(cible, this);
         }
 
         double cibleX = cible.getCoordonnees().colonne() * GamePanel.TILE_SIZE;
         double cibleY = cible.getCoordonnees().ligne() * GamePanel.TILE_SIZE;
         double dx = cibleX - getPosition().getX();
         double dy = cibleY - getPosition().getY();
+        direction = Direction.depuis(dx, dy, direction);
 
-        if (dy < 0) {
-            direction = "up";
-        } else if (dy > 0) {
-            direction = "down";
-        } else if (dx < 0) {
-            direction = "left";
-        } else if (dx > 0) {
-            direction = "right";
-        }
-
-        // Dernier pas plus court que la vitesse : on se pose exactement sur la case
+        // Dernier pas plus court que la vitesse : on se pose exactement sur la case et on libère l'ancienne
         if (Math.abs(dx) + Math.abs(dy) <= getSpeed()) {
             getPosition().setVector2D(cibleX, cibleY);
+            occupation.liberer(caseActuelle, this);
+            caseActuelle = cible;
             cible = null;
         } else {
             getVelocity().setVector2D(dx, dy);
             move();
         }
-
-        spriteCounter++;
-        if (spriteCounter > 12) {
-            spriteNum = (spriteNum == 1) ? 2 : 1;
-            spriteCounter = 0;
-        }
+        animation.avancer();
     }
 
     /**
-     * Retire des PV au joueur si sa hitbox touche celle du monstre,
-     * au plus une fois toutes les DELAI_ATTAQUE frames
+     * Choisit au hasard une case voisine libre plus proche du joueur.
+     * Le hasard départage les voisins à égalité : les monstres se répartissent autour du joueur
+     * au lieu de tous suivre la même file.
+     * @return la case suivante, ou null si le monstre est arrivé, bloqué ou sans chemin
+     */
+    private Sommet choisirCible() {
+        int distanceActuelle = champ.distance(caseActuelle);
+        if (distanceActuelle == 0 || distanceActuelle == ChampDeDistances.INACCESSIBLE) {
+            return null;
+        }
+        Sommet choisi = null;
+        int candidats = 0;
+        for (Sommet voisin : caseActuelle.getVoisins()) {
+            if (champ.distance(voisin) < distanceActuelle && occupation.estLibre(voisin, this)) {
+                candidats++;
+                // Tirage uniforme parmi les candidats sans créer de liste (échantillonnage par réservoir)
+                if (ThreadLocalRandom.current().nextInt(candidats) == 0) {
+                    choisi = voisin;
+                }
+            }
+        }
+        return choisi;
+    }
+
+    /**
+     * Libère les cases tenues par le monstre quand il est retiré du monde
+     */
+    @Override
+    public void retirerDuMonde() {
+        occupation.liberer(caseActuelle, this);
+        occupation.liberer(cible, this);
+    }
+
+    /**
+     * Retire des PV au joueur s'il est à portée,
+     * au plus une fois toutes les delaiAttaque frames de son type
      */
     public void attaquer() {
         if (recharge > 0) {
             recharge--;
             return;
         }
-        if (player.estMort() || !toucheJoueur()) {
+        if (player.estMort() || !joueurAPortee()) {
             return;
         }
-        player.subirDegats(DEGATS);
-        recharge = DELAI_ATTAQUE;
+        player.subirDegats(type.getDegats());
+        recharge = type.getDelaiAttaque();
     }
 
     /**
-     * Indique si les hitbox du monstre et du joueur se chevauchent, en coordonnées monde
-     * @return true si les deux hitbox se touchent
+     * Indique si la hitbox du joueur touche celle du monstre agrandie de PORTEE_ATTAQUE, en coordonnées monde
+     * @return true si le joueur est à portée
      */
-    private boolean toucheJoueur() {
-        Rectangle moi = new Rectangle(getHitbox());
-        moi.translate((int) Math.round(getPosition().getX()), (int) Math.round(getPosition().getY()));
-        Rectangle lui = new Rectangle(player.getHitbox());
-        lui.translate((int) Math.round(player.getPosition().getX()), (int) Math.round(player.getPosition().getY()));
-        return moi.intersects(lui);
-    }
-
-    /**
-     * Convertit une coordonnée en pixels en indice de case
-     * @param pixel la coordonnée en pixels
-     * @return l'indice de la case la plus proche
-     */
-    private int caseDe(double pixel) {
-        return (int) Math.round(pixel / GamePanel.TILE_SIZE);
-    }
-
-    /**
-     * Calcule la case où se trouve le centre de la hitbox du joueur
-     * @param ligne true pour la ligne, false pour la colonne
-     * @return l'indice de la ligne ou de la colonne
-     */
-    private int caseDuJoueur(boolean ligne) {
-        Rectangle hitbox = player.getHitbox();
-        double centre = ligne
-                ? player.getPosition().getY() + hitbox.y + hitbox.height / 2.0
-                : player.getPosition().getX() + hitbox.x + hitbox.width / 2.0;
-        return (int) Math.floor(centre / GamePanel.TILE_SIZE);
+    private boolean joueurAPortee() {
+        Rectangle moi = getHitbox();
+        Rectangle lui = player.getHitbox();
+        double mx = getPosition().getX() + moi.x - PORTEE_ATTAQUE;
+        double my = getPosition().getY() + moi.y - PORTEE_ATTAQUE;
+        double mLargeur = moi.width + 2.0 * PORTEE_ATTAQUE;
+        double mHauteur = moi.height + 2.0 * PORTEE_ATTAQUE;
+        double lx = player.getPosition().getX() + lui.x;
+        double ly = player.getPosition().getY() + lui.y;
+        return mx < lx + lui.width && lx < mx + mLargeur && my < ly + lui.height && ly < my + mHauteur;
     }
 
     @Override
@@ -168,17 +167,8 @@ public class Monstre extends Entity {
         int screenX = (int) Math.round(getPosition().getX());
         int screenY = (int) Math.round(getPosition().getY());
 
-        BufferedImage currentImage = switch (direction) {
-            case "up" -> (spriteNum == 1) ? upImage : upImage2;
-            case "down" -> (spriteNum == 1) ? downImage : downImage2;
-            case "left" -> (spriteNum == 1) ? leftImage : leftImage2;
-            case "right" -> (spriteNum == 1) ? rightImage : rightImage2;
-            default -> null;
-        };
-
-        if (currentImage != null) {
-            g2d.drawImage(currentImage, screenX, screenY, GamePanel.TILE_SIZE, GamePanel.TILE_SIZE, null);
-        }
+        // Image déjà à la taille d'une tuile : copie directe, sans redimensionnement
+        g2d.drawImage(animation.image(direction), screenX, screenY, null);
 
         // Petite barre au-dessus de la tête, aussi large que la hitbox
         int p = GamePanel.SCALE;

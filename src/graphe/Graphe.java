@@ -3,14 +3,17 @@ package graphe;
 import tile.Tile;
 import tile.TileManager;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Graphe de la carte : chaque case est un sommet, indexé par ses coordonnées
  */
 public class Graphe {
-    private final Map<Coordonnees, Sommet> sommets = new HashMap<>();
+    // Indexé par [ligne][colonne] : accès direct, sans créer de clé ni calculer de hash
+    private final Sommet[][] sommets;
+    private final List<Sommet> sommetsTraversables = new ArrayList<>();
 
     /**
      * Construit le graphe à partir de la carte : un sommet par case,
@@ -21,10 +24,11 @@ public class Graphe {
         int[][] map = tileManager.getMapTileNum();
         Tile[] tiles = tileManager.getTiles();
 
+        sommets = new Sommet[map.length][];
         for (int ligne = 0; ligne < map.length; ligne++) {
+            sommets[ligne] = new Sommet[map[ligne].length];
             for (int colonne = 0; colonne < map[ligne].length; colonne++) {
-                Coordonnees coordonnees = new Coordonnees(ligne, colonne);
-                sommets.put(coordonnees, new Sommet(tiles[map[ligne][colonne]], coordonnees));
+                sommets[ligne][colonne] = new Sommet(tiles[map[ligne][colonne]], new Coordonnees(ligne, colonne));
             }
         }
 
@@ -35,6 +39,7 @@ public class Graphe {
                 if (!estTraversable(sommet)) {
                     continue;
                 }
+                sommetsTraversables.add(sommet);
                 for (int[] d : directions) {
                     Sommet voisin = GetSommet(ligne + d[0], colonne + d[1]);
                     // voisin null : hors de la carte
@@ -56,12 +61,39 @@ public class Graphe {
     }
 
     /**
+     * Getter des sommets dont la case peut être traversée
+     * @return une liste non modifiable, dans l'ordre de lecture de la carte
+     */
+    public List<Sommet> getSommetsTraversables() {
+        return Collections.unmodifiableList(sommetsTraversables);
+    }
+
+    /**
      * Récupère le sommet d'une case de la carte
      * @param ligne l'indice de la ligne
      * @param colonne l'indice de la colonne
      * @return le Sommet correspondant, ou null s'il n'existe pas
      */
     public Sommet GetSommet(int ligne, int colonne) {
-        return sommets.get(new Coordonnees(ligne, colonne));
+        if (ligne < 0 || ligne >= sommets.length || colonne < 0 || colonne >= sommets[ligne].length) {
+            return null;
+        }
+        return sommets[ligne][colonne];
+    }
+
+    /**
+     * Getter du nombre de lignes de la carte
+     * @return le nombre de lignes
+     */
+    public int getNbLignes() {
+        return sommets.length;
+    }
+
+    /**
+     * Getter du nombre de colonnes de la carte (celui de la première ligne)
+     * @return le nombre de colonnes, 0 si la carte est vide
+     */
+    public int getNbColonnes() {
+        return sommets.length == 0 ? 0 : sommets[0].length;
     }
 }

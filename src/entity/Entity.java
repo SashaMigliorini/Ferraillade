@@ -115,6 +115,13 @@ public abstract class Entity {
     }
 
     /**
+     * Appelée quand l'entité est retirée du monde (ex. un monstre tué), pour libérer ce qu'elle tient.
+     * Ne fait rien par défaut.
+     */
+    public void retirerDuMonde() {
+    }
+
+    /**
      * Met à jour les informations de l'entité
      */
     public abstract void update();
