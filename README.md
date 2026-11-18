@@ -36,6 +36,18 @@ java -cp out main.Main
 
 Depuis un IDE (IntelliJ, VS Code…), marque `src` comme dossier source et exécute la classe `main.Main`.
 
+## Lancer les tests
+
+Sans bibliothèque externe : les tests sont des classes avec un `main`, rangées dans `test/` (hors de `src/`, donc pas compilées avec le jeu). Après avoir compilé le jeu :
+
+```bash
+javac -d out -cp out $(find test -name "*.java")
+java -cp out entity.ProgressionTest
+java -cp out world.MediateurExperienceTest
+```
+
+Le programme affiche `OK` ou `ECHEC` pour chaque test et se termine avec le code 1 si un test échoue.
+
 ## Commandes
 
 Les touches sont prévues pour un clavier **AZERTY** :
@@ -49,6 +61,9 @@ Les touches sont prévues pour un clavier **AZERTY** :
 | Clic gauche   | Tirer vers le curseur |
 | Molette       | Changer d'arme        |
 | `F3`          | Afficher les FPS      |
+| `E` (2 s)     | Ouvrir / fermer un coffre |
+| `I`           | Ouvrir / fermer l'inventaire |
+| `Échap`       | Fermer l'inventaire   |
 
 Les diagonales fonctionnent en combinant deux touches (ex. `Z` + `D`). Maintenir le clic gauche tire en continu, au rythme de l'arme.
 Pour quitter, ferme la fenêtre.
@@ -71,19 +86,62 @@ Pour quitter, ferme la fenêtre.
   | Crocard | `crocard/`  | rapide  | 3  | 1      | 0,67 s             |
 
   Les espèces sont décrites dans l'enum `entity.TypeMonstre` : en ajouter une revient à ajouter une constante et un dossier de sprites.
+- **Boss — l'araignée géante** : sur chaque carte, une araignée de 2 × 2 cases (sprites `araignee/`) apparaît à au moins 15 pas du joueur. Lente (2 px/image) mais coriace (60 PV), elle mord pour 3 PV par seconde avec ses longues pattes, qui portent une demi-case plus loin que les monstres. Elle réserve ses quatre cases dans `GrilleOccupation` et suit son propre champ de distances (`ChampDeDistancesBloc`), calculé sur les positions où son bloc entier tient : elle contourne donc les couloirs d'une case trop étroits pour elle.
+- **Coffres** : quinze coffres (bois, métal, or ou rouge, ce dernier large de deux cases) sont posés au hasard, uniquement sur des cases entourées de cases libres pour ne jamais boucher un passage. Ils bloquent le joueur, les monstres et les balles. À côté d'un coffre, un `E` s'affiche au-dessus : maintenir `E` pendant 2 secondes remplit une jauge puis l'ouvre (ou le referme). Relâcher la touche ou s'éloigner remet la jauge à zéro.
+- **Contenu des coffres** : à sa première ouverture, un coffre fait tomber de 1 à 6 objets sur les cases libres les plus proches. Chaque objet a 35 % de chances d'être une arme (jamais deux fois la même dans un coffre) et sinon c'est un objet de soin (plusieurs soins identiques possibles). On trouve toutes les armes sauf le *Reckless Hubert*, que tu as dès le départ ; d'un coffre à l'autre, une arme peut ressortir. Marcher sur une arme la range dans la première case d'arme portée libre et te la met en main (à défaut, dans le sac) ; si tu as déjà ce modèle, elle ne le remplace que si elle est plus rare, sinon elle reste au sol, tout comme lorsque l'inventaire est plein.
+- **Objets de soin** : dix objets sont éparpillés au hasard sur la carte, en plus de ceux qui sortent des coffres. Il suffit de marcher dessus pour le ramasser, mais seulement si tu as perdu des PV : sinon il reste au sol.
+- **Portes bleutées** : chaque carte a deux portes de 2 cases encastrées dans un muret (mur désertique, mur d'Hyperion ou brique). Elles sont solides comme le mur et s'ouvrent devant 2 cases de sol accessibles, qu'aucun coffre ne peut boucher. Les cartes sont reliées en boucle (`bl2` ↔ `desert` ↔ `hyperion` ↔ `ruines` ↔ `bl2`) : toucher une porte charge la carte associée, et tu arrives devant la porte qui ramène à la carte que tu viens de quitter. Il faut s'en éloigner un peu avant qu'elle puisse se déclencher à nouveau. Tu gardes tes PV, ton bouclier et tes armes ; les monstres, coffres et objets de soin sont tirés à nouveau. Une porte est toujours au même endroit pour une carte donnée : sur le côté choisi dans `CARTES` (`World`), le muret le plus proche du bord puis du milieu de ce bord.
+- **Inventaire** (`I`) : une fenêtre au centre de l'écran met le jeu en pause et montre 3 cases d'armes portées, 1 case de bouclier et un sac de 10 cases (armes ou boucliers). Les objets se déplacent à la souris par glisser-déposer : lâcher un objet sur une case occupée échange les deux objets. Une case d'arme n'accepte qu'une arme et la case de bouclier qu'un bouclier : le contour de la case visée devient doré si le dépôt est possible, rouge sinon. Chaque case prend la couleur de la rareté de son objet, et le survol d'un objet affiche son nom, sa rareté, son effet et ses caractéristiques (dégâts, cadence et portée, ou capacité du bouclier). À droite, l'encadré « ARME EN COURS » montre en grand l'arme principale avec ses caractéristiques, et un repère doré la signale dans sa case. Un clic sur une arme portée en fait l'arme en cours. Une arme qui passe du sac à l'équipement (déposée sur une case d'arme, ou échangée avec une arme portée) devient l'arme en cours. Si l'arme en cours est rangée dans le sac, la première arme encore portée prend sa place. L'arme en cours est celle que le joueur tient en jeu : la choisir dans la fenêtre, la molette (qui passe d'une arme portée à l'autre) et le panneau d'arme du HUD restent toujours d'accord. Sans arme portée, le joueur ne peut plus tirer et le HUD affiche « AUCUNE ARME ». Le bouclier porté (case de bouclier) donne sa capacité aux points de bouclier du joueur ; sans bouclier, la capacité tombe à 0 et les dégâts vont directement aux PV. Changer de bouclier garde les points actuels (plafonnés à la nouvelle capacité) : il faut ensuite attendre la recharge, on ne peut donc pas remplir son bouclier en l'échangeant. Le joueur commence avec un Rusty Bernard commun (15 points). Pour l'instant, l'inventaire est rempli au hasard au lancement pour les tests. Trois boucliers existent : Rusty Bernard, Grumpy Odette et Lazy Marcel, dont la capacité est multipliée par la rareté comme les dégâts des armes.
+
+  | Objet     | Sprite              | Effet                                   | Rareté |
+  |-----------|---------------------|-----------------------------------------|--------|
+  | Pansement | `soin/pansement.png`| +2 PV immédiatement                     | 50 %   |
+  | Bière     | `soin/biere.png`    | +4 PV, un toutes les 0,75 s (3 s en tout) | 30 %   |
+  | Seringue  | `soin/seringue.png` | +6 PV immédiatement                     | 20 %   |
 - **Musique** : une piste de fond tourne en boucle.
 
 - **Points de vie** : le joueur a 10 PV, affichés en haut à gauche de l'écran (barre + compteur `PV x/y`). Les PV de chaque monstre s'affichent dans une petite barre rouge au-dessus de sa tête.
 
-- **Dégâts** : quand un monstre te touche, il te retire des PV selon son espèce (voir le tableau). La portion de PV perdue reste affichée en clair dans la barre puis se vide progressivement.
+- **Niveau, expérience et surpuissance (OP)** (`entity.Progression`, reprise des formules de Borderlands 2) : le joueur va du niveau 1 au niveau 80. L'expérience est cumulée : atteindre le niveau n demande `60 × n^2,8 − 60` points, et un gros gain peut faire passer plusieurs niveaux d'un coup. Au niveau 80, plus aucune expérience n'est gagnée. Seulement à ce niveau, on débloque un à un 10 niveaux de surpuissance (OP), puis on choisit l'un des niveaux débloqués (de 0 au plus haut). Les statistiques suivent le **niveau effectif** (niveau + OP) : `PV max = 10 × 1,13^(niveau effectif − 1)`, de même pour les dégâts de corps à corps. Une montée de niveau remet les PV au maximum ; changer d'OP les plafonne seulement. Les points de compétence valent `niveau − 5` et s'arrêtent à 75 au niveau 80, OP compris. Contre un ennemi de plus haut niveau, les dégâts infligés sont multipliés par `0,88^écart` (au moins 5 %), l'écart se mesurant sur le niveau réel : en OP 10 contre un ennemi niveau 90, le joueur ne fait que 27,85 % de ses dégâts. Trois modes de partie existent (Normal, True Vault Hunter, Ultimate Vault Hunter). En bas de l'écran, une barre dorée (`ui.BarreExperience`) se remplit avec l'expérience gagnée dans le niveau actuel, sous le texte « LEVEL : x » ; elle reste pleine au niveau 80. À chaque niveau gagné, une célébration (`ui.AnimationNiveau`) éclate au centre de l'écran (flash blanc, rayons arc-en-ciel tournants, ondes de choc colorées et gerbe de confettis) tandis que « NEXT LEVEL » apparaît en grand en haut de l'écran pendant 2 secondes, en lettres multicolores qui rebondissent puis ondulent. Les ennemis ont eux aussi un niveau (voir ci-dessous).
+- **Niveau des ennemis** : chaque monstre (et l'araignée géante) prend le niveau effectif du joueur au moment où il apparaît et le garde ensuite. Ses PV et ses dégâts valent `valeur de l'espèce × 1,13^(niveau − 1)`, arrondis (`Progression.statistiqueAuNiveau`).
+- **Expérience des ennemis tués** (`world.MediateurExperience`) : `XP = xpBase × multiplicateur d'archétype × niveau^1,8 × pénalité d'écart de niveau`, avec `xpBase = 60` et un archétype par espèce (Glouton × 1, Pillard × 1,3, Crocard × 0,75, Araignée géante × 6). La pénalité vaut 1 si l'ennemi est au moins du niveau effectif du joueur, sinon `0,88^écart` (au moins 5 %) : tuer des ennemis trop faibles rapporte peu. Quand le monde retire un ennemi mort, quelle que soit la cause (balle, éclair, brûlure, acide…), le médiateur lit l'expérience brute et le niveau de l'ennemi, applique la pénalité et donne le résultat au joueur (`Player.gagnerExperience`). L'ennemi et le joueur ne se connaissent pas : seul le médiateur fait le lien. Il faut environ six monstres pour passer le niveau 2.
 
-- **Armes** : le joueur porte trois armes et commence avec le pistolet. La molette passe de l'une à l'autre, et le nom de l'arme tenue s'affiche sous la barre de vie. L'arme se tourne du côté du curseur ; les balles s'arrêtent sur les murs, sur le premier monstre touché ou à la fin de leur portée. Un monstre tué disparaît.
+- **Bouclier** : comme dans Borderlands 2, le joueur porte un bouclier dont la capacité vient du bouclier équipé dans l'inventaire (15 points au départ), affiché par une barre bleue sous la barre de vie (toujours plus courte qu'elle, quel que soit son maximum). Les dégâts vident d'abord le bouclier, puis le surplus passe aux PV. Après 3 secondes sans être touché, le bouclier se recharge à raison de 5 points par seconde.
+
+- **Dégâts** : quand un monstre te touche, il retire des points à ton bouclier puis à tes PV selon son espèce (voir le tableau). La portion de PV perdue reste affichée en clair dans la barre puis se vide progressivement.
+
+- **Armes** : il existe six armes. Le joueur ne commence qu'avec le pistolet (*Reckless Hubert*) et trouve les autres dans les coffres. La molette passe de l'une à l'autre, et le nom de l'arme tenue s'affiche sous la barre de vie. L'arme se tourne du côté du curseur ; les balles s'arrêtent sur les murs, sur le premier monstre touché ou à la fin de leur portée. Un monstre tué disparaît.
 
   | Arme | Type | Tir | Dégâts | Cadence | Portée |
   |------|------|-----|--------|---------|--------|
   | *Reckless Hubert* | Pistolet lourd | 3 balles en éventail | 2 par balle | 1 salve / 0,75 s | 10 cases |
   | *Greasy Gustave* | Fusil à pompe | 7 plombs sur 40°, légèrement aléatoires | 1 par plomb | 1 coup / 1,2 s | 5 cases |
   | *Filthy Norbert* | Fusil d'assaut | 1 balle, dispersion de ±4° | 1 | ~8,5 balles / s | 14 cases |
+  | *Sweaty Gerard* | Fusil de précision | 1 balle parfaitement droite | 6 | 1 tir / 1,5 s | 20 cases |
+  | *Drunken Raymond* | Pistolet-mitrailleur (chargeur canette) | 1 balle, dispersion de ±14° | 1 | 15 balles / s | 7 cases |
+  | *Clumsy Roger* | Tromblon | 8 plombs dans toutes les directions | 2 par plomb | 1 coup / 1 s | 4 cases |
+
+- **Rareté des armes** : chaque arme sortie d'un coffre a une rareté, visible au sol par un halo coloré qui pulse, et dans le HUD par la couleur de son nom (avec la rareté et l'effet écrits en dessous). Le *Reckless Hubert* de départ est commun.
+
+  | Rareté | Couleur | Chance | Dégâts | Effet en plus |
+  |--------|---------|--------|--------|---------------|
+  | Commune  | aucun halo | 50 % | × 1   | — |
+  | Rare     | vert       | 30 % | × 1,5 (arrondi au-dessus) | — |
+  | Épique   | violet     | 15 % | × 1   | un effet tiré au hasard |
+  | Mythique | orange, avec un rayon de lumière | 5 % | × 2,5 (arrondi au-dessus) | un effet tiré au hasard |
+
+  Les balles d'une arme à effet en prennent la couleur :
+
+  | Effet | Ce qu'il fait |
+  |-------|---------------|
+  | Guérison   | Tant que l'arme est en main, le joueur récupère 1 PV toutes les 2 s |
+  | Soin       | Chaque monstre tué par une balle rend 1 PV au joueur, avec des croix vertes qui montent au-dessus de lui |
+  | Feu        | Le monstre touché brûle : 4 PV perdus en 2 s, avec des flammes |
+  | Électrique | Un arc saute du monstre touché au monstre le plus proche (3 cases max), qui subit les mêmes dégâts |
+  | Acide      | Le monstre touché est ralenti de moitié et perd 3 PV en 3 s, avec des gouttes d'acide |
+
+  Le joueur ne ramasse une arme qu'il possède déjà que si elle est plus rare : elle remplace alors l'ancienne.
+- **Niveau des armes** : une arme prend le niveau effectif du joueur au moment où elle apparaît (sortie d'un coffre) et le garde ensuite : monter de niveau n'améliore pas les armes déjà trouvées, seulement les suivantes. Ses dégâts par balle valent `dégâts de la rareté × 1,13^(niveau − 1)`, arrondis (au moins 1). Par exemple, un *Reckless Hubert* commun fait 2 dégâts au niveau 1, 3 au niveau 5, 6 au niveau 10 et 20 au niveau 20. Les armes de départ sont niveau 1. Le niveau s'affiche dans la description de l'arme (inventaire).
 - **Game Over** : à 0 PV, le jeu se fige, un écran « GAME OVER » s'affiche avec un compte à rebours, puis le jeu se ferme au bout de 3 secondes.
 
 ## Structure du projet
@@ -91,18 +149,39 @@ Pour quitter, ferme la fenêtre.
 ```
 src/
 ├── main/         Point d'entrée (Main), fenêtre et boucle de jeu (GamePanel)
-├── world/        Monde, caméra, apparition des monstres, occupation des cases et collisions
-├── entity/       Entity, Player, Monstre, espèces de monstres et animation de marche
+├── world/        Monde, caméra, apparition des monstres, occupation des cases, collisions et médiateur d'expérience (MediateurExperience)
+├── entity/       Entity, Player, Progression (niveau, XP, OP), Monstre, AraigneeGeante (boss), espèces de monstres et animation de marche
 ├── tile/         Tuiles et lecture de la carte
 ├── graphe/       Graphe des cases praticables de la carte
-├── algoparcour/  Champ de distances (BFS) suivi par les monstres, et A* (plus utilisé par le jeu)
-├── weapon/       Armes : classe abstraite Weapon, les trois armes et les balles
-├── ui/           Interface : HUD du joueur, barres de vie, police pixel
+├── algoparcour/  Champs de distances (BFS) suivis par les monstres et par le boss, et A* (plus utilisé par le jeu)
+├── weapon/       Armes : classe abstraite Weapon, les six armes et les balles
+├── objet/        Objets au sol : classe abstraite ObjetAuSol et ArmeAuSol (arme sortie d'un coffre)
+├── soin/         Objets de soin : classe abstraite ObjetSoin, pansement, bière et seringue
+├── inventaire/   Inventaire (3 armes, 1 bouclier, sac de 10), interface Equipement et boucliers
+├── ui/           Interface : HUD du joueur, panneau de l'arme tenue (AffichageArme), barre d'expérience (BarreExperience), célébration de montée de niveau (AnimationNiveau), barres de vie, fenêtre d'inventaire, police pixel
 ├── input/        Gestion du clavier et de la souris
 ├── music/        Lecture de la musique
 ├── asset/        Chargement des images
 ├── math/         Vecteurs 2D
-└── res/          Sprites (personnages, armes), tuiles, cartes (.txt) et musique
+└── res/          Sprites (personnages, armes, boucliers, coffres, soins, portes), tuiles, cartes (.txt) et musique
 ```
 
 Les cartes sont des fichiers texte dans `src/res/map/` : chaque nombre correspond à l'indice d'une tuile.
+
+| N° | Tuile | Solide |
+|----|-------|--------|
+| 0 | Sol désertique (`deserticGround`) | non |
+| 1 | Mur désertique (`deserticWall`) | oui |
+| 2 | Scories (`slag`) | oui |
+| 3 | Mur d'Hyperion (`hyperionWall`) | oui |
+| 4 | Sol d'Hyperion (`hyperionGround`) | non |
+| 5 | Brique (`brick`) | oui |
+| 6 | Eau (`water`) | oui |
+
+Cartes disponibles (50 × 50 tuiles, toutes les cases de sol accessibles depuis le point d'apparition) :
+- `bl2.txt` : carte de départ.
+- `desert.txt` : désert ouvert avec une oasis centrale, des mares de scories et un abri en bois.
+- `hyperion.txt` : station Hyperion faite de salles reliées par des couloirs, avec un réacteur entouré de scories et un bassin de refroidissement.
+- `ruines.txt` : citadelle en briques entourée de douves (deux ponts), une rivière à gué et des ruines éparses.
+
+L'ordre des cartes et le côté de chacune de leurs portes sont définis par la liste `CARTES` de `World`. Une nouvelle carte doit avoir une case de sol en (ligne 10, colonne 10), le point d'apparition au lancement, et, de chaque côté choisi, deux cases de muret côte à côte avec du sol accessible devant.

@@ -21,6 +21,8 @@ public class Balle {
     private final Vector2D deplacement;
     private final int degats;
     private final double portee;
+    // Effet de l'arme qui l'a tirée, null s'il n'y en a pas
+    private final Effet effet;
     private double distanceParcourue = 0;
     private boolean active = true;
 
@@ -29,12 +31,14 @@ public class Balle {
      * @param angle la direction en radians (0 = vers la droite)
      * @param degats les PV retirés à l'entité touchée
      * @param portee la distance en pixels avant que la balle ne disparaisse
+     * @param effet l'effet de l'arme, appliqué à l'impact (null accepté)
      */
-    public Balle(Vector2D depart, double angle, int degats, double portee) {
+    public Balle(Vector2D depart, double angle, int degats, double portee, Effet effet) {
         this.position = depart.getVector2D();
         this.deplacement = new Vector2D(Math.cos(angle) * VITESSE, Math.sin(angle) * VITESSE);
         this.degats = degats;
         this.portee = portee;
+        this.effet = effet;
     }
 
     /**
@@ -80,16 +84,24 @@ public class Balle {
     }
 
     /**
-     * Dessine la balle : un petit carré clair bordé d'orange, centré sur sa position
+     * Getter de l'effet de la balle
+     * @return l'effet de l'arme qui l'a tirée, ou null
+     */
+    public Effet getEffet() {
+        return effet;
+    }
+
+    /**
+     * Dessine la balle : un petit carré clair bordé d'orange (ou aux couleurs de son effet), centré sur sa position
      * @param g2 le contexte graphique 2D
      */
     public void render(Graphics2D g2) {
         int p = GamePanel.SCALE;
         int x = (int) Math.round(position.getX()) - TAILLE / 2;
         int y = (int) Math.round(position.getY()) - TAILLE / 2;
-        g2.setColor(CONTOUR);
+        g2.setColor(effet == null ? CONTOUR : effet.getContourBalle());
         g2.fillRect(x, y, TAILLE, TAILLE);
-        g2.setColor(COEUR);
+        g2.setColor(effet == null ? COEUR : effet.getCoeurBalle());
         g2.fillRect(x + p, y + p, TAILLE - 2 * p, TAILLE - 2 * p);
     }
 }

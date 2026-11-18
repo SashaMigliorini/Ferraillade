@@ -15,6 +15,10 @@ public class KeyHandler implements KeyListener {
     private volatile boolean left;
     private volatile boolean right;
     private volatile boolean afficherFps;
+    private volatile boolean interagir;
+    private volatile boolean inventaireOuvert;
+    // Comme pour F3 : la répétition automatique de I maintenue ne doit pas ouvrir et fermer en boucle
+    private boolean iEnfoncee;
     // Évite que la répétition automatique de F3 maintenue n'inverse l'affichage en boucle
     private boolean f3Enfoncee;
 
@@ -35,6 +39,16 @@ public class KeyHandler implements KeyListener {
         }
         if (code == KeyEvent.VK_D) {
             this.right = true;
+        }
+        if (code == KeyEvent.VK_E) {
+            this.interagir = true;
+        }
+        if (code == KeyEvent.VK_I && !this.iEnfoncee) {
+            this.iEnfoncee = true;
+            this.inventaireOuvert = !this.inventaireOuvert;
+        }
+        if (code == KeyEvent.VK_ESCAPE) {
+            this.inventaireOuvert = false;
         }
         if (code == KeyEvent.VK_F3 && !this.f3Enfoncee) {
             this.f3Enfoncee = true;
@@ -57,9 +71,31 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_D) {
             this.right = false;
         }
+        if (code == KeyEvent.VK_E) {
+            this.interagir = false;
+        }
+        if (code == KeyEvent.VK_I) {
+            this.iEnfoncee = false;
+        }
         if (code == KeyEvent.VK_F3) {
             this.f3Enfoncee = false;
         }
+    }
+
+    /**
+     * Indique si la touche d'interaction (E) est maintenue
+     * @return true tant que E est enfoncée
+     */
+    public boolean isInteragir() {
+        return interagir;
+    }
+
+    /**
+     * Indique si la fenêtre d'inventaire est ouverte (bascule avec I, fermée par Échap)
+     * @return true si l'inventaire est affiché
+     */
+    public boolean isInventaireOuvert() {
+        return inventaireOuvert;
     }
 
     /**

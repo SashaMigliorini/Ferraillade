@@ -19,14 +19,24 @@ public class AnimationMarche {
     private int pas = 0;
 
     /**
-     * Charge les 8 sprites d'un dossier de ressources, nommés "nom_direction_1.png" et "nom_direction_2.png"
+     * Charge les 8 sprites d'un dossier de ressources, nommés "nom_direction_1.png" et "nom_direction_2.png",
+     * à la taille d'une tuile
      * @param nom le nom du dossier dans /res/, identique au préfixe des fichiers (ex. "ferrailleur")
      */
     public AnimationMarche(String nom) {
+        this(nom, GamePanel.TILE_SIZE);
+    }
+
+    /**
+     * Charge les 8 sprites d'un dossier de ressources, mis à l'échelle d'un carré de la taille donnée
+     * @param nom le nom du dossier dans /res/, identique au préfixe des fichiers (ex. "araignee")
+     * @param taille le côté du sprite à l'écran, en pixels
+     */
+    public AnimationMarche(String nom, int taille) {
         for (Direction direction : Direction.values()) {
             for (int i = 0; i < 2; i++) {
                 String chemin = "/res/" + nom + "/" + nom + "_" + direction.getSuffixe() + "_" + (i + 1) + ".png";
-                images[direction.ordinal()][i] = AssetManager.getImage(chemin, GamePanel.TILE_SIZE, GamePanel.TILE_SIZE);
+                images[direction.ordinal()][i] = AssetManager.getImage(chemin, taille, taille);
             }
         }
     }

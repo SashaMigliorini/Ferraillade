@@ -21,6 +21,9 @@ public class Monstre extends Entity {
     private static final int PORTEE_ATTAQUE = GamePanel.TILE_SIZE / 3;
 
     private final TypeMonstre type;
+    // Niveau fixé à l'apparition : PV, dégâts et expérience en découlent
+    private final int niveau;
+    private final int degats;
     private final AnimationMarche animation;
     private final ChampDeDistances champ;
     private final GrilleOccupation occupation;
@@ -35,16 +38,21 @@ public class Monstre extends Entity {
 
     /**
      * @param type l'espèce du monstre (sprites, vitesse, PV, dégâts)
+     * @param niveau le niveau du monstre (au moins 1) : PV et dégâts × 1,13^(niveau − 1)
      * @param depart la case de départ, qui doit être libre dans la grille d'occupation
      * @param champ le champ de distances vers le joueur, partagé par tous les monstres
      * @param occupation la grille des cases réservées, partagée par tous les monstres
      * @param player le joueur à attaquer
      */
-    public Monstre(TypeMonstre type, Sommet depart, ChampDeDistances champ, GrilleOccupation occupation, Player player) {
+    public Monstre(TypeMonstre type, int niveau, Sommet depart, ChampDeDistances champ, GrilleOccupation occupation,
+                   Player player) {
         super(new Vector2D(depart.getCoordonnees().colonne() * GamePanel.TILE_SIZE,
                         depart.getCoordonnees().ligne() * GamePanel.TILE_SIZE),
-                new Vector2D(0, 0), type.getVitesse(), type.getPvMax());
+                new Vector2D(0, 0), type.getVitesse(),
+                Progression.statistiqueAuNiveau(type.getPvMax(), Math.max(1, niveau)));
         this.type = type;
+        this.niveau = Math.max(1, niveau);
+        this.degats = Progression.statistiqueAuNiveau(type.getDegats(), this.niveau);
         this.animation = new AnimationMarche(type.getSprites());
         this.champ = champ;
         this.occupation = occupation;
@@ -59,6 +67,20 @@ public class Monstre extends Entity {
      */
     public TypeMonstre getType() {
         return type;
+    }
+
+    @Override
+    public int getNiveau() {
+        return niveau;
+    }
+
+    /**
+     * Expérience rapportée au joueur avant pénalité d'écart : xpBase × archétype de l'espèce × niveau^1,8
+     * @return l'expérience donnée
+     */
+    @Override
+    public long getExperienceDonnee() {
+        return Progression.experienceEnnemi(type.getMultiplicateurExperience(), niveau);
     }
 
     /**
@@ -131,7 +153,7 @@ public class Monstre extends Entity {
     }
 
     /**
-     * Retire des PV au joueur s'il est à portée,
+     * Retire au joueur les dégâts du monstre (selon son niveau) s'il est à portée,
      * au plus une fois toutes les delaiAttaque frames de son type
      */
     public void attaquer() {
@@ -142,7 +164,7 @@ public class Monstre extends Entity {
         if (player.estMort() || !joueurAPortee()) {
             return;
         }
-        player.subirDegats(type.getDegats());
+        player.subirDegats(degats);
         recharge = type.getDelaiAttaque();
     }
 

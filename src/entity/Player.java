@@ -1,17 +1,20 @@
 package entity;
 
 import input.KeyHandler;
+import inventaire.Bouclier;
+import inventaire.Inventaire;
 import main.GamePanel;
 import math.Vector2D;
-import weapon.FilthyNorbert;
-import weapon.GreasyGustave;
+import ui.AnimationSoin;
+import weapon.Effet;
+import weapon.Rarete;
 import weapon.RecklessHubert;
 import weapon.Weapon;
 import world.CollisionChecker;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
-import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Joueur contrôlé au clavier
@@ -20,33 +23,268 @@ public class Player extends Entity {
     private final AnimationMarche animation = new AnimationMarche("ferrailleur");
     private Direction direction = Direction.HAUT;
     private final KeyHandler keyHandler;
-    private final CollisionChecker collisionChecker;
-    // Armes portées par le joueur ; il tient le Reckless Hubert au départ
-    private final List<Weapon> armes = List.of(new RecklessHubert(), new GreasyGustave(), new FilthyNorbert());
-    private int indexArme = 0;
+    private CollisionChecker collisionChecker;
+    // Armes (portées et dans le sac) et bouclier : l'arme tenue est l'arme principale de l'inventaire.
+    // Le joueur ne commence qu'avec le Reckless Hubert, les autres sortent des coffres.
+    private final Inventaire inventaire = new Inventaire();
+    // Niveau, expérience et niveaux OP : font croître les PV maximum
+    private static final int DEGATS_MELEE_BASE = 1;
+    private final Progression progression;
+    // Niveau réel connu lors de la dernière mise à jour, pour détecter une montée de niveau
+    private int niveauConnu;
     // Angle de visée en radians (0 = vers la droite), fixé par le monde selon la souris
     private double angleVisee = 0;
 
+    // Bouclier : absorbe les dégâts avant les PV, puis se recharge après un moment sans être touché.
+    // Sa capacité est celle du bouclier porté dans l'inventaire (0 sans bouclier).
+    private static final int DELAI_AVANT_RECHARGE = 180; // 3 s sans dégâts
+    private static final int FRAMES_PAR_POINT_RECHARGE = 12; // 5 points de bouclier par seconde
+    private int pvBouclierMax;
+    private int pvBouclier;
+    // Frames restantes avant que le bouclier recommence à se recharger
+    private int attenteRecharge = 0;
+    private int compteurRecharge = 0;
+
+    // Effet Guérison : un PV rendu toutes les FRAMES_PAR_PV_GUERISON images tant que l'arme est en main
+    private static final int FRAMES_PAR_PV_GUERISON = 120;
+    private int compteurGuerison = 0;
+    // Croix vertes affichées quand une arme soigne le joueur
+    private final AnimationSoin animationSoin = new AnimationSoin();
+
+    // Soin progressif (bière) : PV encore à rendre, un toutes les framesParPvSoin images
+    private int soinRestant = 0;
+    private int framesParPvSoin = 1;
+    private int compteurSoin = 0;
+
+    /**
+     * Le joueur commence niveau 1, avec le Reckless Hubert et un Rusty Bernard commun, bouclier plein
+     * @param pvMax les PV maximum au niveau 1, qui croissent ensuite avec le niveau effectif
+     */
     public Player(Vector2D position, Vector2D velocity, double speed, int pvMax, KeyHandler keyHandler, CollisionChecker collisionChecker) {
         super(position, velocity, speed, pvMax);
+        this.progression = new Progression(pvMax, DEGATS_MELEE_BASE);
+        this.niveauConnu = this.progression.getNiveau();
+        this.progression.setEcouteurNiveauEffectif(this::appliquerNiveauEffectif);
         this.keyHandler = keyHandler;
         this.collisionChecker = collisionChecker;
+        this.inventaire.ajouterArme(new RecklessHubert());
+        this.inventaire.setEcouteurBouclier(this::changerBouclier);
+        this.inventaire.equiperBouclier(new Bouclier(Bouclier.Modele.RUSTY_BERNARD, Rarete.COMMUN));
+        this.pvBouclier = this.pvBouclierMax;
     }
 
     /**
-     * Getter de l'arme tenue par le joueur
-     * @return l'arme équipée
+     * Applique le bouclier porté dans l'inventaire : sa capacité devient le maximum de points de bouclier.
+     * Les points actuels sont gardés, sans dépasser la nouvelle capacité : changer de bouclier ne le recharge pas.
+     * @param bouclier le nouveau bouclier porté, ou null s'il n'y en a plus
+     */
+    private void changerBouclier(Bouclier bouclier) {
+        pvBouclierMax = bouclier == null ? 0 : bouclier.getCapacite();
+        pvBouclier = Math.min(pvBouclier, pvBouclierMax);
+    }
+
+    /**
+     * Getter de la progression du joueur (niveau, expérience, niveaux OP, pénalité d'écart de niveau)
+     * @return la progression
+     */
+    public Progression getProgression() {
+        return progression;
+    }
+
+    /**
+     * Niveau du joueur pour le combat : son niveau effectif (niveau + OP)
+     * @return le niveau effectif
+     */
+    @Override
+    public int getNiveau() {
+        return progression.getNiveauEffectif();
+    }
+
+    /**
+     * Reçoit de l'expérience (ex. un ennemi tué) : la progression gère les montées de niveau
+     * @param quantite l'expérience gagnée (positive ou nulle)
+     */
+    public void gagnerExperience(long quantite) {
+        progression.ajouterExperience(quantite);
+    }
+
+    /**
+     * Recalcule les PV maximum quand le niveau effectif change. Comme dans Borderlands 2, une montée de niveau
+     * remet les PV au maximum ; un changement de niveau OP les plafonne seulement au nouveau maximum.
+     */
+    private void appliquerNiveauEffectif() {
+        boolean monteeDeNiveau = progression.getNiveau() > niveauConnu;
+        niveauConnu = progression.getNiveau();
+        definirPvMax(progression.getPvMax(), monteeDeNiveau);
+    }
+
+    /**
+     * Getter de l'inventaire du joueur
+     * @return l'inventaire, dont l'arme principale est l'arme tenue
+     */
+    public Inventaire getInventaire() {
+        return inventaire;
+    }
+
+    /**
+     * Installe le joueur sur une nouvelle carte : il garde ses PV, son bouclier et ses armes
+     * @param collisionChecker le vérificateur de collisions de la nouvelle carte
+     * @param x abscisse monde du point d'apparition
+     * @param y ordonnée monde du point d'apparition
+     */
+    public void arriverSurCarte(CollisionChecker collisionChecker, double x, double y) {
+        this.collisionChecker = collisionChecker;
+        getPosition().setVector2D(x, y);
+        getVelocity().setVector2D(0, 0);
+    }
+
+    /**
+     * Getter des points de bouclier actuels
+     * @return les points de bouclier, entre 0 et pvBouclierMax
+     */
+    public int getPvBouclier() {
+        return pvBouclier;
+    }
+
+    /**
+     * Getter des points de bouclier maximum
+     * @return les points de bouclier maximum
+     */
+    public int getPvBouclierMax() {
+        return pvBouclierMax;
+    }
+
+    /**
+     * Retire les dégâts d'abord au bouclier, puis le surplus aux PV du joueur.
+     * Tout dégât interrompt la recharge du bouclier et relance son délai.
+     * @param degats le nombre de points retirés (ignoré s'il est négatif ou nul)
+     */
+    @Override
+    public void subirDegats(int degats) {
+        if (degats <= 0) {
+            return;
+        }
+        int absorbe = Math.min(pvBouclier, degats);
+        pvBouclier -= absorbe;
+        super.subirDegats(degats - absorbe);
+        attenteRecharge = DELAI_AVANT_RECHARGE;
+        compteurRecharge = 0;
+    }
+
+    /**
+     * Recharge le bouclier d'un point toutes les FRAMES_PAR_POINT_RECHARGE frames,
+     * une fois le délai sans dégâts écoulé
+     */
+    private void rechargerBouclier() {
+        if (attenteRecharge > 0) {
+            attenteRecharge--;
+            return;
+        }
+        if (pvBouclier >= pvBouclierMax) {
+            return;
+        }
+        if (++compteurRecharge >= FRAMES_PAR_POINT_RECHARGE) {
+            compteurRecharge = 0;
+            pvBouclier++;
+        }
+    }
+
+    /**
+     * Programme un soin rendu petit à petit. S'ajoute à un éventuel soin progressif déjà en cours,
+     * qui prend alors le rythme du nouveau.
+     * @param pv le nombre de PV à rendre au total (ignoré s'il est négatif ou nul)
+     * @param framesParPv le nombre d'images entre deux PV rendus (au moins 1)
+     */
+    public void soignerProgressivement(int pv, int framesParPv) {
+        if (pv <= 0) {
+            return;
+        }
+        soinRestant += pv;
+        framesParPvSoin = Math.max(1, framesParPv);
+    }
+
+    /**
+     * Rend un PV toutes les framesParPvSoin images tant qu'il reste du soin progressif
+     */
+    private void appliquerSoinProgressif() {
+        if (soinRestant <= 0) {
+            return;
+        }
+        if (++compteurSoin >= framesParPvSoin) {
+            compteurSoin = 0;
+            soinRestant--;
+            soigner(1);
+        }
+    }
+
+    /**
+     * Getter de l'arme tenue par le joueur : l'arme principale choisie dans l'inventaire
+     * @return l'arme équipée, ou null si aucune arme n'est portée
      */
     public Weapon getArme() {
-        return armes.get(indexArme);
+        return inventaire.getArmeCourante();
     }
 
     /**
-     * Passe à une autre arme de l'inventaire, en boucle
+     * Indique si ramasser une arme apporte quelque chose (voir Inventaire.veutArme)
+     * @param arme l'arme au sol
+     * @return true si l'inventaire la prendrait
+     */
+    public boolean veutArme(Weapon arme) {
+        return inventaire.veutArme(arme);
+    }
+
+    /**
+     * Range une arme ramassée dans l'inventaire (voir Inventaire.ajouterArme)
+     * @param arme l'arme ramassée
+     * @return true si l'arme a été rangée
+     */
+    public boolean ajouterArme(Weapon arme) {
+        return inventaire.ajouterArme(arme);
+    }
+
+    /**
+     * Soin apporté par une arme (effets Soin et Guérison) : rend des PV et lance l'animation de croix vertes
+     * @param pv les PV rendus
+     */
+    public void soignerParArme(int pv) {
+        if (estMort() || getPv() >= getPvMax()) {
+            return;
+        }
+        soigner(pv);
+        animationSoin.declencher();
+    }
+
+    /**
+     * Régénère un PV toutes les FRAMES_PAR_PV_GUERISON images si l'arme en main a l'effet Guérison
+     */
+    private void appliquerGuerison() {
+        Weapon arme = getArme();
+        if (arme == null || arme.getEffet() != Effet.GUERISON || getPv() >= getPvMax()) {
+            compteurGuerison = 0;
+            return;
+        }
+        if (++compteurGuerison >= FRAMES_PAR_PV_GUERISON) {
+            compteurGuerison = 0;
+            soignerParArme(1);
+        }
+    }
+
+    /**
+     * Passe à une autre arme portée de l'inventaire, en boucle
      * @param decalage le nombre de crans (positif : arme suivante, négatif : arme précédente)
      */
     public void changerArme(int decalage) {
-        indexArme = Math.floorMod(indexArme + decalage, armes.size());
+        inventaire.changerArme(decalage);
+    }
+
+    /**
+     * Enregistre l'objet à prévenir chaque fois que l'arme tenue change
+     * (molette, ramassage, choix ou déplacement dans la fenêtre d'inventaire)
+     * @param ecouteur reçoit la nouvelle arme tenue (null si aucune arme n'est portée)
+     */
+    public void setEcouteurArme(Consumer<Weapon> ecouteur) {
+        inventaire.setEcouteurArme(ecouteur);
     }
 
     /**
@@ -84,10 +322,16 @@ public class Player extends Entity {
      */
     @Override
     public void update() {
-        // Toutes les armes rechargent, même celles rangées
-        for (Weapon arme : armes) {
+        // Toutes les armes portées rechargent, même celles qui ne sont pas en main
+        for (Weapon arme : inventaire.getArmesPortees()) {
             arme.update();
         }
+        if (!estMort()) {
+            rechargerBouclier();
+            appliquerSoinProgressif();
+            appliquerGuerison();
+        }
+        animationSoin.update();
 
         Vector2D inputDirection = keyHandler.getDirection();
         double dx = inputDirection.getX();
@@ -156,20 +400,25 @@ public class Player extends Entity {
         if (!armeDerriere) {
             renderArme(g2d, screenX, screenY);
         }
+        animationSoin.render(g2d, screenX, screenY);
     }
 
     /**
-     * Dessine l'arme au niveau de la main, tournée du côté où vise le joueur
+     * Dessine l'arme au niveau de la main, tournée du côté où vise le joueur (rien sans arme portée)
      * @param g2d le contexte graphique 2D
      * @param screenX abscisse du sprite du joueur
      * @param screenY ordonnée du sprite du joueur
      */
     private void renderArme(Graphics2D g2d, int screenX, int screenY) {
         int p = GamePanel.TILE_SIZE / 16; // taille d'un pixel d'art du joueur
+        Weapon arme = getArme();
+        if (arme == null) {
+            return;
+        }
         boolean versGauche = Math.cos(angleVisee) < 0;
         // Positions choisies pour que la crosse tombe dans la main (vers le pixel d'art (9, 11))
         int armeX = screenX + (versGauche ? GamePanel.TILE_SIZE - 8 * p - Weapon.TAILLE : 8 * p);
         int armeY = screenY + 5 * p;
-        getArme().render(g2d, armeX, armeY, versGauche);
+        arme.render(g2d, armeX, armeY, versGauche);
     }
 }

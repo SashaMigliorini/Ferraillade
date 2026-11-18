@@ -1,9 +1,11 @@
 package main;
 
 import input.KeyHandler;
+import inventaire.Inventaire;
 import input.MouseHandler;
 import ui.CompteurFps;
 import ui.EcranGameOver;
+import ui.FenetreInventaire;
 import ui.Hud;
 import world.World;
 
@@ -14,6 +16,7 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Toolkit;
 import java.awt.image.BufferStrategy;
+import java.util.Random;
 
 /**
  * Moteur du jeu : boucle à pas fixe et rendu actif.
@@ -39,6 +42,10 @@ public class GamePanel extends Canvas implements Runnable {
     private final MouseHandler mouseHandler;
     private final World world;
     private final Hud hud;
+    // Fenêtre de gestion du butin, remplie au hasard pour l'instant (pas encore reliée au joueur)
+    private final FenetreInventaire fenetreInventaire;
+    // Curseur actuellement affiché : flèche dans l'inventaire, viseur en jeu
+    private boolean curseurInventaire;
     private final CompteurFps compteurFps = new CompteurFps();
     // Images restantes avant la fermeture, -1 tant que le joueur est en vie
     private int framesGameOver = -1;
@@ -58,6 +65,10 @@ public class GamePanel extends Canvas implements Runnable {
         this.setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
         this.setFocusable(true);
         this.world = new World(this.keyHandler, this.mouseHandler);
+        // La fenêtre affiche l'inventaire du joueur : l'arme choisie dedans est celle qu'il tient en jeu
+        Inventaire inventaire = this.world.getPlayer().getInventaire();
+        inventaire.remplirAleatoirement(new Random());
+        this.fenetreInventaire = new FenetreInventaire(inventaire);
         this.hud = new Hud(this.world.getPlayer());
     }
 
@@ -116,7 +127,18 @@ public class GamePanel extends Canvas implements Runnable {
      */
     public void update() {
         if (this.framesGameOver < 0) {
+            // Inventaire ouvert : le monde est en pause et la souris sert à déplacer les objets
+            boolean inventaireOuvert = this.keyHandler.isInventaireOuvert();
+            this.fenetreInventaire.update(inventaireOuvert, this.mouseHandler);
+            if (inventaireOuvert != this.curseurInventaire) {
+                this.curseurInventaire = inventaireOuvert;
+                this.setCursor(Cursor.getPredefinedCursor(inventaireOuvert ? Cursor.DEFAULT_CURSOR : Cursor.CROSSHAIR_CURSOR));
+            }
+            if (inventaireOuvert) {
+                return;
+            }
             this.world.update();
+            this.hud.update();
             if (this.world.getPlayer().estMort()) {
                 this.framesGameOver = DUREE_GAME_OVER;
             }
@@ -161,6 +183,9 @@ public class GamePanel extends Canvas implements Runnable {
         g2Monde.dispose();
         // L'interface est dessinée en coordonnées écran, sans la caméra du monde
         this.hud.render(g2);
+        if (this.keyHandler.isInventaireOuvert() && this.framesGameOver < 0) {
+            this.fenetreInventaire.render(g2);
+        }
         if (this.framesGameOver >= 0) {
             int secondesRestantes = (int) Math.ceil(this.framesGameOver / FPS);
             EcranGameOver.render(g2, secondesRestantes);

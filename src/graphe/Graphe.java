@@ -14,6 +14,8 @@ public class Graphe {
     // Indexé par [ligne][colonne] : accès direct, sans créer de clé ni calculer de hash
     private final Sommet[][] sommets;
     private final List<Sommet> sommetsTraversables = new ArrayList<>();
+    // Cases bloquées par un objet posé sur la carte (ex. un coffre), indexées par [ligne][colonne]
+    private final boolean[][] bloques;
 
     /**
      * Construit le graphe à partir de la carte : un sommet par case,
@@ -25,8 +27,10 @@ public class Graphe {
         Tile[] tiles = tileManager.getTiles();
 
         sommets = new Sommet[map.length][];
+        bloques = new boolean[map.length][];
         for (int ligne = 0; ligne < map.length; ligne++) {
             sommets[ligne] = new Sommet[map[ligne].length];
+            bloques[ligne] = new boolean[map[ligne].length];
             for (int colonne = 0; colonne < map[ligne].length; colonne++) {
                 sommets[ligne][colonne] = new Sommet(tiles[map[ligne][colonne]], new Coordonnees(ligne, colonne));
             }
@@ -55,9 +59,32 @@ public class Graphe {
      * Indique si la case d'un sommet peut être traversée
      * @param sommet le sommet à tester
      * @return true si la tuile n'est pas solide (une tuile inconnue est traversable, comme dans CollisionChecker)
+     *         et qu'aucun objet ne bloque la case
      */
-    private boolean estTraversable(Sommet sommet) {
+    public boolean estTraversable(Sommet sommet) {
+        Coordonnees c = sommet.getCoordonnees();
+        if (bloques[c.ligne()][c.colonne()]) {
+            return false;
+        }
         return sommet.getTypeTile() == null || !sommet.getTypeTile().isCollision();
+    }
+
+    /**
+     * Bloque une case (un objet y est posé) : elle quitte les sommets traversables
+     * et n'est plus voisine d'aucun sommet
+     * @param sommet la case à bloquer
+     */
+    public void bloquer(Sommet sommet) {
+        Coordonnees c = sommet.getCoordonnees();
+        if (bloques[c.ligne()][c.colonne()]) {
+            return;
+        }
+        bloques[c.ligne()][c.colonne()] = true;
+        sommetsTraversables.remove(sommet);
+        for (Sommet voisin : sommet.getVoisins()) {
+            voisin.getVoisins().remove(sommet);
+        }
+        sommet.getVoisins().clear();
     }
 
     /**

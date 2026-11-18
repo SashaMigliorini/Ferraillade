@@ -1,6 +1,7 @@
 package weapon;
 
 import asset.AssetManager;
+import inventaire.Equipement;
 import main.GamePanel;
 import math.Vector2D;
 
@@ -13,19 +14,27 @@ import java.util.List;
  * Classe abstraite des armes : nom, dégâts, cadence de tir, portée et sprite.
  * Chaque arme fille définit la façon dont ses balles partent à chaque tir.
  */
-public abstract class Weapon {
+public abstract class Weapon implements Equipement {
     // Une arme en main fait une demi-case, pour rester plus petite que le personnage
     public static final int TAILLE = GamePanel.TILE_SIZE / 2;
+    // Chaque niveau de l'arme multiplie ses dégâts par 1,13, comme les statistiques du joueur
+    private static final double CROISSANCE_DEGATS_PAR_NIVEAU = 1.13;
 
     private final String nom;
     private final int degats;
     private final int delaiTir;
     private final double portee;
+    private final String cheminImage;
     private final BufferedImage image;
     // Version retournée, préparée une fois pour ne pas retourner l'image à chaque rendu
     private final BufferedImage imageMiroir;
     // Images restantes avant de pouvoir tirer à nouveau
     private int recharge = 0;
+    private Rarete rarete = Rarete.COMMUN;
+    // Effet supplémentaire des armes épiques et mythiques, null sinon
+    private Effet effet = null;
+    // Niveau du joueur quand l'arme est apparue : fixé une fois pour toutes
+    private int niveau = 1;
 
     /**
      * @param nom le nom affiché de l'arme
@@ -39,6 +48,7 @@ public abstract class Weapon {
         this.degats = degats;
         this.delaiTir = delaiTir;
         this.portee = portee;
+        this.cheminImage = cheminImage;
         this.image = AssetManager.getImage(cheminImage, TAILLE, TAILLE);
         this.imageMiroir = AssetManager.getImageMiroir(cheminImage, TAILLE, TAILLE);
     }
@@ -47,16 +57,66 @@ public abstract class Weapon {
      * Getter du nom de l'arme
      * @return le nom
      */
+    @Override
     public String getNom() {
         return nom;
     }
 
     /**
-     * Getter des dégâts infligés par chaque balle
+     * Donne une rareté à l'arme. L'effet n'est gardé que si la rareté en apporte un (épique, mythique).
+     * @param rarete la nouvelle rareté
+     * @param effet l'effet supplémentaire (ignoré pour commun et rare)
+     * @return l'arme elle-même, pour chaîner après le constructeur
+     */
+    public Weapon avecRarete(Rarete rarete, Effet effet) {
+        this.rarete = rarete;
+        this.effet = rarete.aUnEffet() ? effet : null;
+        return this;
+    }
+
+    /**
+     * Fixe le niveau de l'arme, normalement le niveau du joueur au moment où elle apparaît
+     * @param niveau le niveau de l'arme (ramené à 1 s'il est plus petit)
+     * @return l'arme elle-même, pour chaîner après le constructeur
+     */
+    public Weapon avecNiveau(int niveau) {
+        this.niveau = Math.max(1, niveau);
+        return this;
+    }
+
+    /**
+     * Getter du niveau de l'arme
+     * @return le niveau, 1 par défaut
+     */
+    public int getNiveau() {
+        return niveau;
+    }
+
+    /**
+     * Getter de la rareté de l'arme
+     * @return la rareté (COMMUN par défaut)
+     */
+    @Override
+    public Rarete getRarete() {
+        return rarete;
+    }
+
+    /**
+     * Getter de l'effet supplémentaire de l'arme
+     * @return l'effet, ou null pour une arme commune ou rare
+     */
+    public Effet getEffet() {
+        return effet;
+    }
+
+    /**
+     * Getter des dégâts infligés par chaque balle, rareté et niveau compris :
+     * dégâts de la rareté × 1,13^(niveau − 1), arrondis, jamais sous 1
      * @return les PV retirés par balle
      */
     public int getDegats() {
-        return degats;
+        double multiplicateurNiveau = Math.pow(CROISSANCE_DEGATS_PAR_NIVEAU, niveau - 1);
+        return Math.max(1, (int) Math.round(rarete.appliquer(degats) * multiplicateurNiveau));
     }
 
     /**
@@ -73,6 +133,15 @@ public abstract class Weapon {
      */
     public double getPortee() {
         return portee;
+    }
+
+    /**
+     * Getter du chemin du sprite de l'arme, pour le dessiner à une autre taille (ex. dans l'inventaire)
+     * @return le chemin dans les ressources
+     */
+    @Override
+    public String getCheminImage() {
+        return cheminImage;
     }
 
     /**
@@ -114,7 +183,7 @@ public abstract class Weapon {
         List<Double> angles = anglesDesBalles(angleVise);
         List<Balle> balles = new ArrayList<>(angles.size());
         for (double angle : angles) {
-            balles.add(new Balle(depart, angle, degats, portee));
+            balles.add(new Balle(depart, angle, getDegats(), portee, effet));
         }
         return balles;
     }

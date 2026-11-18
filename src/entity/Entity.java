@@ -13,7 +13,9 @@ public abstract class Entity {
     private Vector2D position;
     private Vector2D velocity;
     private double speed;
-    private final int pvMax;
+    // Brûlure et corrosion infligées par les armes élémentaires
+    private final Alterations alterations = new Alterations();
+    private int pvMax;
     private int pv;
     // Relative au coin haut-gauche du sprite : marges sur les côtés et le haut (tête), pieds alignés en bas
     private final Rectangle hitbox = new Rectangle(
@@ -45,6 +47,16 @@ public abstract class Entity {
      */
     public int getPvMax() {
         return pvMax;
+    }
+
+    /**
+     * Change les PV maximum (ex. montée de niveau du joueur)
+     * @param nouveauPvMax les nouveaux PV maximum (au moins 1)
+     * @param remplir true pour remettre les PV au maximum, false pour seulement les plafonner au nouveau maximum
+     */
+    protected void definirPvMax(int nouveauPvMax, boolean remplir) {
+        pvMax = Math.max(1, nouveauPvMax);
+        pv = remplir ? pvMax : Math.min(pv, pvMax);
     }
 
     /**
@@ -88,11 +100,19 @@ public abstract class Entity {
     }
 
     /**
-     * Getter de la vitesse de l'entité
-     * @return un vecteur
+     * Getter de la vitesse de l'entité, ralentissement de l'acide compris
+     * @return les pixels parcourus par image
      */
     public double getSpeed() {
-        return speed;
+        return speed * alterations.facteurVitesse();
+    }
+
+    /**
+     * Getter des altérations d'état (brûlure, acide) de l'entité
+     * @return les altérations
+     */
+    public Alterations getAlterations() {
+        return alterations;
     }
 
     /**
@@ -104,14 +124,38 @@ public abstract class Entity {
     }
 
     /**
+     * Côté du carré occupé par le sprite à l'écran, pour savoir s'il est visible
+     * @return la taille en pixels (une tuile par défaut)
+     */
+    public int getTailleSprite() {
+        return GamePanel.TILE_SIZE;
+    }
+
+    /**
      * Déplace l'entité selon sa vélocité, normalisée et mise à l'échelle par sa vitesse
      */
     protected void move() {
         if (velocity.length() > 0) {
             velocity.normalize();
-            velocity.multiply(speed);
+            velocity.multiply(getSpeed());
             position.add(velocity);
         }
+    }
+
+    /**
+     * Niveau de l'entité, qui fixe ses statistiques et l'expérience qu'elle rapporte
+     * @return le niveau (1 par défaut)
+     */
+    public int getNiveau() {
+        return 1;
+    }
+
+    /**
+     * Expérience que l'entité rapporte au joueur quand elle est tuée, avant la pénalité d'écart de niveau
+     * @return l'expérience donnée (0 par défaut)
+     */
+    public long getExperienceDonnee() {
+        return 0;
     }
 
     /**

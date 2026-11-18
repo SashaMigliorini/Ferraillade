@@ -84,12 +84,14 @@ public final class PolicePixel {
     }
 
     /**
-     * Renvoie le motif 3x5 d'un caractère, une valeur sur 3 bits par ligne
+     * Renvoie le motif 3x5 d'un caractère, une valeur sur 3 bits par ligne.
+     * La police n'a que des capitales : les minuscules sont dessinées en capitales.
      * @param c le caractère
      * @return les 5 lignes du glyphe (vides si le caractère est inconnu)
      */
     private static int[] glyphe(char c) {
-        return switch (c) {
+        return switch (Character.toUpperCase(c)) {
+            case ':' -> new int[]{0b000, 0b010, 0b000, 0b010, 0b000};
             case '0' -> new int[]{0b111, 0b101, 0b101, 0b101, 0b111};
             case '1' -> new int[]{0b010, 0b110, 0b010, 0b010, 0b111};
             case '2' -> new int[]{0b111, 0b001, 0b111, 0b100, 0b111};

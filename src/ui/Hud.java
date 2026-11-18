@@ -7,7 +7,9 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 
 /**
- * Interface fixe à l'écran : santé du joueur en haut à gauche et, en dessous, le nom de l'arme tenue
+ * Interface fixe à l'écran : santé et bouclier du joueur en haut à gauche et, en dessous, le panneau de l'arme tenue
+ * (AffichageArme), prévenu par le joueur à chaque changement d'arme, et la barre d'expérience en bas (BarreExperience),
+ * ainsi que la célébration de montée de niveau (AnimationNiveau)
  */
 public class Hud {
     private static final Color BORD_PANNEAU = new Color(0x8a, 0x6a, 0x4a);
@@ -19,14 +21,32 @@ public class Hud {
     private final Player player;
     // PV affichés par la traînée : rattrapent progressivement les PV réels après des dégâts
     private double pvTrainee;
+    // Même principe pour les points de bouclier
+    private double bouclierTrainee;
+    private final AffichageArme affichageArme;
+    private final BarreExperience barreExperience;
+    private final AnimationNiveau animationNiveau;
 
     public Hud(Player player) {
         this.player = player;
+        this.affichageArme = new AffichageArme(player.getArme());
+        this.barreExperience = new BarreExperience(player.getProgression());
+        this.animationNiveau = new AnimationNiveau(player.getProgression());
+        player.setEcouteurArme(this.affichageArme::afficher);
         this.pvTrainee = player.getPv();
+        this.bouclierTrainee = player.getPvBouclier();
     }
 
     /**
-     * Dessine le panneau de santé : libellé "PV", grande barre de vie et compteur "pv/pvMax".
+     * Fait avancer les animations de l'interface (célébration de montée de niveau)
+     */
+    public void update() {
+        animationNiveau.update();
+    }
+
+    /**
+     * Dessine le panneau de santé : libellé "PV", grande barre de vie et compteur "pv/pvMax",
+     * puis, juste en dessous, la barre bleue du bouclier, toujours plus courte que celle de la vie.
      * Doit être appelée en coordonnées écran, sans la translation de la caméra.
      * @param g2 le contexte graphique 2D
      */
@@ -36,13 +56,17 @@ public class Hud {
         int marge = 8 * p;
         int largeurBarre = 120 * p;
         int hauteurBarre = 16 * p;
+        // Largeur fixe, indépendante des points max : le bouclier reste visuellement secondaire
+        int largeurBouclier = largeurBarre * 2 / 3 / p * p;
+        int hauteurBouclier = 9 * p;
+        int bouclierY = marge + hauteurBarre + 2 * p;
         int texteY = marge + (hauteurBarre - PolicePixel.hauteur(taillePixelTexte)) / 2;
         int barreX = marge + PolicePixel.largeur(LIBELLE, taillePixelTexte) + 4 * p;
 
         // Panneau de fond pour rester lisible sur n'importe quelle tuile : bordure claire puis fond sombre
         int bord = 3 * p;
         int panneauLargeur = barreX + largeurBarre + bord - (marge - bord);
-        int panneauHauteur = hauteurBarre + 2 * bord;
+        int panneauHauteur = bouclierY + hauteurBouclier + bord - (marge - bord);
         dessinerPanneau(g2, marge - bord, marge - bord, panneauLargeur, panneauHauteur);
 
         PolicePixel.dessiner(g2, LIBELLE, marge, texteY, taillePixelTexte);
@@ -54,13 +78,25 @@ public class Hud {
         int texteX = barreX + (largeurBarre - PolicePixel.largeur(compteur, taillePixelTexte)) / 2;
         PolicePixel.dessiner(g2, compteur, texteX, texteY, taillePixelTexte);
 
+        // Barre du bouclier, alignée à gauche sous la barre de vie, avec son propre compteur
+        bouclierTrainee = Math.max(player.getPvBouclier(), bouclierTrainee - VITESSE_TRAINEE);
+        BarreDeVie.dessiner(g2, barreX, bouclierY, largeurBouclier, hauteurBouclier,
+                player.getPvBouclier(), player.getPvBouclierMax(), bouclierTrainee, BarreDeVie.Teinte.BOUCLIER);
+        String compteurBouclier = player.getPvBouclier() + "/" + player.getPvBouclierMax();
+        int petitTexte = p;
+        PolicePixel.dessiner(g2, compteurBouclier,
+                barreX + (largeurBouclier - PolicePixel.largeur(compteurBouclier, petitTexte)) / 2,
+                bouclierY + (hauteurBouclier - PolicePixel.hauteur(petitTexte)) / 2, petitTexte);
+
         // Panneau de l'arme, collé sous celui de la santé et aussi large que lui
-        String nomArme = player.getArme().getNom().toUpperCase();
         int armeY = marge - bord + panneauHauteur + 2 * p;
-        dessinerPanneau(g2, marge - bord, armeY, panneauLargeur, panneauHauteur);
-        int nomX = marge - bord + (panneauLargeur - PolicePixel.largeur(nomArme, taillePixelTexte)) / 2;
-        int nomY = armeY + (panneauHauteur - PolicePixel.hauteur(taillePixelTexte)) / 2;
-        PolicePixel.dessiner(g2, nomArme, nomX, nomY, taillePixelTexte);
+        affichageArme.render(g2, marge - bord, armeY, panneauLargeur, panneauHauteur);
+
+        // Barre d'expérience et niveau, centrés en bas de l'écran
+        barreExperience.render(g2);
+
+        // Célébration "NEXT LEVEL", par-dessus le reste de l'interface
+        animationNiveau.render(g2);
     }
 
     /**
@@ -71,7 +107,7 @@ public class Hud {
      * @param largeur largeur totale, bordure comprise
      * @param hauteur hauteur totale, bordure comprise
      */
-    private void dessinerPanneau(Graphics2D g2, int x, int y, int largeur, int hauteur) {
+    static void dessinerPanneau(Graphics2D g2, int x, int y, int largeur, int hauteur) {
         int p = GamePanel.SCALE;
         g2.setColor(BORD_PANNEAU);
         g2.fillRect(x, y, largeur, hauteur);

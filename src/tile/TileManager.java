@@ -3,7 +3,6 @@ package tile;
 import asset.AssetManager;
 import main.GamePanel;
 import world.Camera;
-import world.World;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -17,16 +16,17 @@ import java.util.List;
  * Gestionnaire des tuiles et de la carte du monde
  */
 public class TileManager {
-    private World world;
     private Tile[] tiles;
     private int[][] mapTileNum = new int[0][0];
 
-    public TileManager(World world) {
-        this.world = world;
+    /**
+     * @param cheminCarte le chemin de la carte à charger dans les ressources (ex. "/res/map/bl2.txt")
+     */
+    public TileManager(String cheminCarte) {
         this.tiles = new Tile[16];
 
         this.getTilesImages();
-        this.loadMap("/res/map/bl2.txt");
+        this.loadMap(cheminCarte);
     }
 
     /**
@@ -50,6 +50,14 @@ public class TileManager {
 
         tiles[4] = new Tile();
         tiles[4].setImage(tuile("/res/tiles/hyperionGround.png"));
+
+        tiles[5] = new Tile();
+        tiles[5].setImage(tuile("/res/tiles/brick.png"));
+        tiles[5].setCollision(true);
+
+        tiles[6] = new Tile();
+        tiles[6].setImage(tuile("/res/tiles/water.png"));
+        tiles[6].setCollision(true);
     }
 
     /**
