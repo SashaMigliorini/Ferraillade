@@ -1,6 +1,7 @@
 package main;
 
 import input.KeyHandler;
+import ui.Hud;
 import world.World;
 
 import javax.swing.JPanel;
@@ -8,6 +9,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Toolkit;
 
 /**
  * Moteur du jeu
@@ -25,6 +27,7 @@ public class GamePanel extends JPanel implements Runnable {
     private Thread gameThread;
     private final KeyHandler keyHandler;
     private final World world;
+    private final Hud hud;
 
     public GamePanel() {
         this.setPreferredSize(new Dimension(SCREEN_WIDTH, SCREEN_HEIGHT));
@@ -34,6 +37,7 @@ public class GamePanel extends JPanel implements Runnable {
         this.addKeyListener(this.keyHandler);
         this.setFocusable(true);
         this.world = new World(this.keyHandler);
+        this.hud = new Hud(this.world.getPlayer());
     }
 
     /**
@@ -57,7 +61,17 @@ public class GamePanel extends JPanel implements Runnable {
             if (delta >= 1) {
                 this.update();
                 this.repaint();
+                // Sous Linux (X11), sans sync() l'affichage est mis en tampon et saccade
+                Toolkit.getDefaultToolkit().sync();
                 delta--;
+            } else {
+                // Rend la main au processeur au lieu de boucler à vide (100 % CPU sinon)
+                try {
+                    Thread.sleep(1);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
             }
         }
     }
@@ -77,5 +91,9 @@ public class GamePanel extends JPanel implements Runnable {
         Graphics2D g2 = (Graphics2D) g.create();
         this.world.render(g2);
         g2.dispose();
+        // Contexte séparé : l'interface est dessinée en coordonnées écran, sans la caméra du monde
+        Graphics2D g2Hud = (Graphics2D) g.create();
+        this.hud.render(g2Hud);
+        g2Hud.dispose();
     }
 }

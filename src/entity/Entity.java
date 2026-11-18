@@ -13,6 +13,8 @@ public abstract class Entity {
     private Vector2D position;
     private Vector2D velocity;
     private double speed;
+    private final int pvMax;
+    private int pv;
     // Relative au coin haut-gauche du sprite : marges sur les côtés et le haut (tête), pieds alignés en bas
     private final Rectangle hitbox = new Rectangle(
             GamePanel.TILE_SIZE / 8,
@@ -21,10 +23,52 @@ public abstract class Entity {
             GamePanel.TILE_SIZE * 3 / 4
     );
 
-    public Entity(Vector2D position, Vector2D velocity, double speed) {
+    public Entity(Vector2D position, Vector2D velocity, double speed, int pvMax) {
         this.position = position;
         this.velocity = velocity;
         this.speed = speed;
+        this.pvMax = pvMax;
+        this.pv = pvMax;
+    }
+
+    /**
+     * Getter des points de vie actuels de l'entité
+     * @return les PV actuels, entre 0 et pvMax
+     */
+    public int getPv() {
+        return pv;
+    }
+
+    /**
+     * Getter des points de vie maximum de l'entité
+     * @return les PV maximum
+     */
+    public int getPvMax() {
+        return pvMax;
+    }
+
+    /**
+     * Retire des points de vie à l'entité, sans descendre sous 0
+     * @param degats le nombre de PV retirés (ignoré s'il est négatif)
+     */
+    public void subirDegats(int degats) {
+        pv = Math.max(0, pv - Math.max(0, degats));
+    }
+
+    /**
+     * Rend des points de vie à l'entité, sans dépasser pvMax
+     * @param soin le nombre de PV rendus (ignoré s'il est négatif)
+     */
+    public void soigner(int soin) {
+        pv = Math.min(pvMax, pv + Math.max(0, soin));
+    }
+
+    /**
+     * Indique si l'entité n'a plus de points de vie
+     * @return true si les PV sont à 0
+     */
+    public boolean estMort() {
+        return pv <= 0;
     }
 
     /**

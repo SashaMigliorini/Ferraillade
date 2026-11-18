@@ -36,6 +36,7 @@ public class World {
                 new Vector2D(GamePanel.TILE_SIZE * 10, GamePanel.TILE_SIZE * 10),
                 new Vector2D(0, 0),
                 5.0,
+                10,
                 keyHandler,
                 this.collisionChecker
         );
@@ -45,6 +46,7 @@ public class World {
                 new Vector2D(GamePanel.TILE_SIZE * 40, GamePanel.TILE_SIZE * 40),
                 new Vector2D(0, 0),
                 3.0,
+                5,
                 this.graphe,
                 this.player
         ));

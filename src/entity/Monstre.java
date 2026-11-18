@@ -6,6 +6,7 @@ import graphe.Graphe;
 import graphe.Sommet;
 import main.GamePanel;
 import math.Vector2D;
+import ui.BarreDeVie;
 
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -32,8 +33,8 @@ public class Monstre extends Entity {
     // Prochaine case à atteindre, null quand le monstre est posé sur une case
     private Sommet cible;
 
-    public Monstre(Vector2D position, Vector2D velocity, double speed, Graphe graphe, Player player) {
-        super(position, velocity, speed);
+    public Monstre(Vector2D position, Vector2D velocity, double speed, int pvMax, Graphe graphe, Player player) {
+        super(position, velocity, speed, pvMax);
         this.graphe = graphe;
         this.player = player;
         this.getImage();
@@ -142,5 +143,9 @@ public class Monstre extends Entity {
         if (currentImage != null) {
             g2d.drawImage(currentImage, screenX, screenY, GamePanel.TILE_SIZE, GamePanel.TILE_SIZE, null);
         }
+
+        // Petite barre au-dessus de la tête, aussi large que la hitbox
+        int p = GamePanel.SCALE;
+        BarreDeVie.dessiner(g2d, screenX + getHitbox().x, screenY - 4 * p, getHitbox().width, 5 * p, getPv(), getPvMax());
     }
 }

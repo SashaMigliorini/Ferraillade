@@ -27,8 +27,8 @@ public class Player extends Entity {
     private final KeyHandler keyHandler;
     private final CollisionChecker collisionChecker;
 
-    public Player(Vector2D position, Vector2D velocity, double speed, KeyHandler keyHandler, CollisionChecker collisionChecker) {
-        super(position, velocity, speed);
+    public Player(Vector2D position, Vector2D velocity, double speed, int pvMax, KeyHandler keyHandler, CollisionChecker collisionChecker) {
+        super(position, velocity, speed, pvMax);
         this.keyHandler = keyHandler;
         this.collisionChecker = collisionChecker;
         this.getImage();
@@ -68,10 +68,10 @@ public class Player extends Entity {
             direction = "right";
         }
 
-        getVelocity().setVector2D(dx, dy);
-
-        if (getVelocity().length() > 0) {
-            if (collisionChecker.CheckCollision(this)) {
+        getVelocity().setVector2D(0, 0);
+        if (dx != 0 || dy != 0) {
+            // Glissement : si le déplacement complet est bloqué, on tente chaque axe séparément
+            if (tryMove(dx, dy) || tryMove(dx, 0) || tryMove(0, dy)) {
                 move();
             }
 
@@ -84,20 +84,34 @@ public class Player extends Entity {
     }
 
     /**
-     * Calcule et renvoie la position future théorique (N+1)
+     * Fixe la vélocité sur la direction donnée et vérifie que le déplacement est libre
+     * @param dx composante horizontale de la direction
+     * @param dy composante verticale de la direction
+     * @return true si la position projetée ne touche aucune tuile solide
+     */
+    private boolean tryMove(double dx, double dy) {
+        if (dx == 0 && dy == 0) {
+            return false;
+        }
+        getVelocity().setVector2D(dx, dy);
+        return collisionChecker.CheckCollision(this);
+    }
+
+    /**
+     * Calcule et renvoie la position future théorique (N+1) selon la vélocité actuelle
      * sans modifier la position réelle de l'entité.
      *
      * @return un nouveau Vector2D représentant la coordonnée projetée
      */
     public Vector2D getNextPosition() {
-        Vector2D inputDir = this.keyHandler.getDirection();
-        if (inputDir.length() == 0) {
-            return this.getPosition().getVector2D();
-        }
-        inputDir.normalize();
-        inputDir.multiply(this.getSpeed());
+        Vector2D dir = this.getVelocity().getVector2D();
         Vector2D nextPos = this.getPosition().getVector2D();
-        nextPos.add(inputDir);
+        if (dir.length() == 0) {
+            return nextPos;
+        }
+        dir.normalize();
+        dir.multiply(this.getSpeed());
+        nextPos.add(dir);
         return nextPos;
     }
 

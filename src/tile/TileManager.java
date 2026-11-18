@@ -8,6 +8,7 @@ import java.awt.Graphics2D;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -60,7 +61,7 @@ public class TileManager {
             return;
         }
 
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(fileStream))) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(fileStream, StandardCharsets.UTF_8))) {
             List<String> lines = reader.lines().filter(line -> !line.isBlank()).toList();
             // La largeur de la carte est celle de la 1re ligne : les valeurs en trop sur les lignes suivantes sont ignorées
             int maxCol = lines.get(0).trim().split("\\s+").length;

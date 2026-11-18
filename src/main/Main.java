@@ -8,7 +8,7 @@ import javax.swing.SwingUtilities;
  * Point d'entrée du jeu
  */
 public class Main {
-    static void main(String[] args) {
+    public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             Window window = new Window();
             GamePanel gamePanel = new GamePanel();
