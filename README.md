@@ -62,7 +62,9 @@ Pour quitter, ferme la fenêtre.
 
 - **Points de vie** : le joueur a 10 PV, affichés en haut à gauche de l'écran (barre + compteur `PV x/y`). Le monstre a 5 PV, affichés dans une petite barre rouge au-dessus de sa tête.
 
-Pour l'instant, rien n'inflige de dégâts et il n'y a pas d'écran de fin : se faire rattraper par le monstre n'a pas de conséquence.
+- **Dégâts** : quand le monstre te touche, il te retire 1 PV, au plus une fois par seconde. La portion de PV perdue reste affichée en clair dans la barre puis se vide progressivement.
+
+- **Game Over** : à 0 PV, le jeu se fige, un écran « GAME OVER » s'affiche avec un compte à rebours, puis le jeu se ferme au bout de 3 secondes.
 
 ## Structure du projet
 

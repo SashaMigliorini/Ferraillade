@@ -1,6 +1,7 @@
 package main;
 
 import input.KeyHandler;
+import ui.EcranGameOver;
 import ui.Hud;
 import world.World;
 
@@ -24,10 +25,14 @@ public class GamePanel extends JPanel implements Runnable {
     public static final int SCREEN_HEIGHT = TILE_SIZE * MAX_SCREEN_ROW;
 
     private final double FPS = 60;
+    // Durée d'affichage de l'écran Game Over avant la fermeture du jeu (3 secondes)
+    private static final int DUREE_GAME_OVER = 180;
     private Thread gameThread;
     private final KeyHandler keyHandler;
     private final World world;
     private final Hud hud;
+    // Images restantes avant la fermeture, -1 tant que le joueur est en vie
+    private int framesGameOver = -1;
 
     public GamePanel() {
         this.setPreferredSize(new Dimension(SCREEN_WIDTH, SCREEN_HEIGHT));
@@ -79,7 +84,18 @@ public class GamePanel extends JPanel implements Runnable {
      * Méthode qui met à jour les données du jeu
      */
     public void update() {
-        this.world.update();
+        if (this.framesGameOver < 0) {
+            this.world.update();
+            if (this.world.getPlayer().estMort()) {
+                this.framesGameOver = DUREE_GAME_OVER;
+            }
+            return;
+        }
+        // Monde figé : on laisse l'écran Game Over affiché puis on ferme le jeu
+        this.framesGameOver--;
+        if (this.framesGameOver <= 0) {
+            System.exit(0);
+        }
     }
     /**
      * Méthode qui dessine le contenu du jeu
@@ -94,6 +110,10 @@ public class GamePanel extends JPanel implements Runnable {
         // Contexte séparé : l'interface est dessinée en coordonnées écran, sans la caméra du monde
         Graphics2D g2Hud = (Graphics2D) g.create();
         this.hud.render(g2Hud);
+        if (this.framesGameOver >= 0) {
+            int secondesRestantes = (int) Math.ceil(this.framesGameOver / FPS);
+            EcranGameOver.render(g2Hud, secondesRestantes);
+        }
         g2Hud.dispose();
     }
 }

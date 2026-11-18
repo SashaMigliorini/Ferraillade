@@ -15,16 +15,29 @@ public final class PolicePixel {
     /**
      * Dessine un texte en blanc avec une ombre portée noire
      * @param g2 le contexte graphique 2D
-     * @param texte le texte (chiffres, '/', 'P' et 'V' uniquement, les autres caractères sont laissés vides)
+     * @param texte le texte (chiffres, '/' et lettres majuscules prises en charge, les autres caractères sont laissés vides)
      * @param x abscisse du coin haut-gauche
      * @param y ordonnée du coin haut-gauche
      * @param taille la taille à l'écran d'un pixel de la police
      */
     public static void dessiner(Graphics2D g2, String texte, int x, int y, int taille) {
+        dessiner(g2, texte, x, y, taille, Color.WHITE);
+    }
+
+    /**
+     * Dessine un texte dans la couleur donnée avec une ombre portée noire
+     * @param g2 le contexte graphique 2D
+     * @param texte le texte (les caractères inconnus sont laissés vides)
+     * @param x abscisse du coin haut-gauche
+     * @param y ordonnée du coin haut-gauche
+     * @param taille la taille à l'écran d'un pixel de la police
+     * @param couleur la couleur du texte
+     */
+    public static void dessiner(Graphics2D g2, String texte, int x, int y, int taille, Color couleur) {
         int ombre = taille / 2;
         g2.setColor(Color.BLACK);
         dessinerGlyphes(g2, texte, x + ombre, y + ombre, taille);
-        g2.setColor(Color.WHITE);
+        g2.setColor(couleur);
         dessinerGlyphes(g2, texte, x, y, taille);
     }
 
@@ -90,6 +103,18 @@ public final class PolicePixel {
             case '/' -> new int[]{0b001, 0b001, 0b010, 0b100, 0b100};
             case 'P' -> new int[]{0b110, 0b101, 0b110, 0b100, 0b100};
             case 'V' -> new int[]{0b101, 0b101, 0b101, 0b101, 0b010};
+            case 'A' -> new int[]{0b010, 0b101, 0b111, 0b101, 0b101};
+            case 'D' -> new int[]{0b110, 0b101, 0b101, 0b101, 0b110};
+            case 'E' -> new int[]{0b111, 0b100, 0b110, 0b100, 0b111};
+            case 'F' -> new int[]{0b111, 0b100, 0b110, 0b100, 0b100};
+            case 'G' -> new int[]{0b011, 0b100, 0b101, 0b101, 0b011};
+            case 'M' -> new int[]{0b101, 0b111, 0b111, 0b101, 0b101};
+            case 'N' -> new int[]{0b110, 0b101, 0b101, 0b101, 0b101};
+            case 'O' -> new int[]{0b010, 0b101, 0b101, 0b101, 0b010};
+            case 'R' -> new int[]{0b110, 0b101, 0b110, 0b101, 0b101};
+            case 'S' -> new int[]{0b011, 0b100, 0b010, 0b001, 0b110};
+            case 'T' -> new int[]{0b111, 0b010, 0b010, 0b010, 0b010};
+            case 'U' -> new int[]{0b101, 0b101, 0b101, 0b101, 0b111};
             default -> new int[]{0, 0, 0, 0, 0};
         };
     }

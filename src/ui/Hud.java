@@ -13,11 +13,16 @@ public class Hud {
     private static final Color BORD_PANNEAU = new Color(0x8a, 0x6a, 0x4a);
     private static final Color FOND_PANNEAU = new Color(0x22, 0x18, 0x14);
     private static final String LIBELLE = "PV";
+    // PV retirés à la traînée de dégâts à chaque image (1 PV en environ 30 images)
+    private static final double VITESSE_TRAINEE = 1.0 / 30;
 
     private final Player player;
+    // PV affichés par la traînée : rattrapent progressivement les PV réels après des dégâts
+    private double pvTrainee;
 
     public Hud(Player player) {
         this.player = player;
+        this.pvTrainee = player.getPv();
     }
 
     /**
@@ -44,7 +49,9 @@ public class Hud {
         g2.fillRect(marge - bord + p, marge - bord + p, panneauLargeur - 2 * p, panneauHauteur - 2 * p);
 
         PolicePixel.dessiner(g2, LIBELLE, marge, texteY, taillePixelTexte);
-        BarreDeVie.dessiner(g2, barreX, marge, largeurBarre, hauteurBarre, player.getPv(), player.getPvMax());
+        // La traînée descend doucement vers les PV réels, mais suit un soin immédiatement
+        pvTrainee = Math.max(player.getPv(), pvTrainee - VITESSE_TRAINEE);
+        BarreDeVie.dessiner(g2, barreX, marge, largeurBarre, hauteurBarre, player.getPv(), player.getPvMax(), pvTrainee);
 
         String compteur = player.getPv() + "/" + player.getPvMax();
         int texteX = barreX + (largeurBarre - PolicePixel.largeur(compteur, taillePixelTexte)) / 2;

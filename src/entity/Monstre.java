@@ -17,6 +17,10 @@ import java.util.List;
  * Monstre ennemi du joueur
  */
 public class Monstre extends Entity {
+    // PV retirés au joueur à chaque attaque
+    private static final int DEGATS = 1;
+    // Nombre de frames entre deux attaques (60 = 1 seconde)
+    private static final int DELAI_ATTAQUE = 60;
     private BufferedImage upImage;
     private BufferedImage downImage;
     private BufferedImage leftImage;
@@ -32,6 +36,8 @@ public class Monstre extends Entity {
     private final Player player;
     // Prochaine case à atteindre, null quand le monstre est posé sur une case
     private Sommet cible;
+    // Frames restantes avant de pouvoir attaquer à nouveau
+    private int recharge = 0;
 
     public Monstre(Vector2D position, Vector2D velocity, double speed, int pvMax, Graphe graphe, Player player) {
         super(position, velocity, speed, pvMax);
@@ -60,6 +66,8 @@ public class Monstre extends Entity {
      */
     @Override
     public void update() {
+        attaquer();
+
         // Le chemin n'est recalculé qu'une fois la case cible atteinte : le monstre reste aligné sur la grille
         if (cible == null) {
             Sommet depart = graphe.GetSommet(caseDe(getPosition().getY()), caseDe(getPosition().getX()));
@@ -103,6 +111,34 @@ public class Monstre extends Entity {
             spriteNum = (spriteNum == 1) ? 2 : 1;
             spriteCounter = 0;
         }
+    }
+
+    /**
+     * Retire des PV au joueur si sa hitbox touche celle du monstre,
+     * au plus une fois toutes les DELAI_ATTAQUE frames
+     */
+    public void attaquer() {
+        if (recharge > 0) {
+            recharge--;
+            return;
+        }
+        if (player.estMort() || !toucheJoueur()) {
+            return;
+        }
+        player.subirDegats(DEGATS);
+        recharge = DELAI_ATTAQUE;
+    }
+
+    /**
+     * Indique si les hitbox du monstre et du joueur se chevauchent, en coordonnées monde
+     * @return true si les deux hitbox se touchent
+     */
+    private boolean toucheJoueur() {
+        Rectangle moi = new Rectangle(getHitbox());
+        moi.translate((int) Math.round(getPosition().getX()), (int) Math.round(getPosition().getY()));
+        Rectangle lui = new Rectangle(player.getHitbox());
+        lui.translate((int) Math.round(player.getPosition().getX()), (int) Math.round(player.getPosition().getY()));
+        return moi.intersects(lui);
     }
 
     /**
