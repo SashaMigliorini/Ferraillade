@@ -1,9 +1,10 @@
 package world;
 
 import algoparcour.ChampDeDistances;
-import entity.AraigneeGeante;
+import entity.BossGeant;
 import entity.Entity;
 import entity.Player;
+import entity.TypeBoss;
 import entity.TypeMonstre;
 import graphe.Graphe;
 import graphe.Sommet;
@@ -11,10 +12,13 @@ import input.KeyHandler;
 import input.MouseHandler;
 import main.GamePanel;
 import math.Vector2D;
+import objet.ArmeAuSol;
 import objet.ObjetAuSol;
 import tile.TileManager;
 import weapon.Balle;
 import weapon.Eclair;
+import weapon.Effet;
+import weapon.SmugLeopold;
 
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -32,6 +36,8 @@ public class World {
     private static final int NB_COFFRES = 15;
     // Nombre d'objets de soin posés au hasard sur la carte au lancement
     private static final int NB_OBJETS_SOIN = 10;
+    // Nombre de coffres rouges de prestige (butin épique ou mythique) dans la salle du boss final
+    private static final int NB_COFFRES_PRESTIGE = 3;
     // Durée de maintien de la touche E pour ouvrir ou fermer un coffre (2 secondes à 60 images/s)
     private static final int FRAMES_MAINTIEN_COFFRE = 120;
     // Marge au-dessus du sprite pour la barre de vie des monstres
@@ -42,10 +48,12 @@ public class World {
     private static final double PORTEE_ECLAIR = 3 * GamePanel.TILE_SIZE;
     // Cartes reliées en boucle : la porte « suivante » de l'une mène à la porte « précédente » de l'autre
     private static final List<Carte> CARTES = List.of(
-            new Carte("/res/map/bl2.txt", Porte.Cote.DROITE, Porte.Cote.GAUCHE),
-            new Carte("/res/map/desert.txt", Porte.Cote.BAS, Porte.Cote.HAUT),
-            new Carte("/res/map/hyperion.txt", Porte.Cote.DROITE, Porte.Cote.HAUT),
-            new Carte("/res/map/ruines.txt", Porte.Cote.BAS, Porte.Cote.GAUCHE)
+            new Carte("/res/map/bl2.txt", Porte.Cote.DROITE, Porte.Cote.GAUCHE, false),
+            new Carte("/res/map/desert.txt", Porte.Cote.BAS, Porte.Cote.HAUT, false),
+            new Carte("/res/map/hyperion.txt", Porte.Cote.DROITE, Porte.Cote.HAUT, false),
+            new Carte("/res/map/ruines.txt", Porte.Cote.BAS, Porte.Cote.GAUCHE, false),
+            // Salle du boss final : on y entre par le nord, la sortie au sud ramène à bl2
+            new Carte("/res/map/arene.txt", Porte.Cote.BAS, Porte.Cote.HAUT, true)
     );
     // Case (ligne, colonne) où le joueur apparaît au lancement ; sert aussi de référence pour placer les portes
     private static final int LIGNE_APPARITION = 10;
@@ -58,8 +66,10 @@ public class World {
      * @param chemin le chemin du fichier de la carte dans les ressources
      * @param coteSuivante le côté de la porte vers la carte suivante
      * @param cotePrecedente le côté de la porte vers la carte précédente
+     * @param salleFinale true pour la salle du boss final : ni monstre, ni araignée, ni soin, seulement
+     *                    le boss final et NB_COFFRES_PRESTIGE coffres rouges au butin épique ou mythique
      */
-    private record Carte(String chemin, Porte.Cote coteSuivante, Porte.Cote cotePrecedente) {}
+    private record Carte(String chemin, Porte.Cote coteSuivante, Porte.Cote cotePrecedente, boolean salleFinale) {}
 
     private final Player player;
     // Transmet au joueur l'expérience des ennemis tués
@@ -164,14 +174,30 @@ public class World {
             devantPortes.addAll(porte.getDevant());
         }
         // Les coffres sont posés avant le calcul des distances : leurs cases sont retirées du graphe
-        this.coffres = GenerateurCoffres.generer(NB_COFFRES, this.graphe, this.collisionChecker, caseDuJoueur(),
-                devantPortes, random);
+        this.coffres = carte.salleFinale()
+                ? GenerateurCoffres.generer(NB_COFFRES_PRESTIGE, TypeCoffre.ROUGE, this.graphe, this.collisionChecker,
+                        caseDuJoueur(), devantPortes, random)
+                : GenerateurCoffres.generer(NB_COFFRES, this.graphe, this.collisionChecker, caseDuJoueur(),
+                        devantPortes, random);
         this.champ = new ChampDeDistances(this.graphe);
         this.champ.calculer(caseDuJoueur());
-        this.objetsAuSol = new ArrayList<>(GenerateurObjetsSoin.generer(NB_OBJETS_SOIN, this.graphe, caseDuJoueur(), random));
         this.occupation = new GrilleOccupation(this.graphe.getNbLignes(), this.graphe.getNbColonnes());
+        if (carte.salleFinale()) {
+            // Ni soin, ni monstre, ni araignée : seul le boss final, posé au plus près du centre de la carte (l'arène)
+            this.objetsAuSol = new ArrayList<>();
+            Sommet centre = this.graphe.GetSommet(this.graphe.getNbLignes() / 2, this.graphe.getNbColonnes() / 2);
+            BossGeant bossFinal = GenerateurMonstres.placerBoss(TypeBoss.BOSS_FINAL, this.graphe, this.champ,
+                    this.occupation, this.player, centre, random);
+            if (bossFinal != null) {
+                this.entities.add(bossFinal);
+            }
+            this.camera.centrerSur(this.player);
+            return;
+        }
+        this.objetsAuSol = new ArrayList<>(GenerateurObjetsSoin.generer(NB_OBJETS_SOIN, this.graphe, caseDuJoueur(), random));
         // Le boss réserve son bloc de 2x2 cases avant que les monstres ne prennent les leurs
-        AraigneeGeante araignee = GenerateurMonstres.placerAraignee(this.graphe, this.champ, this.occupation, this.player, random);
+        BossGeant araignee = GenerateurMonstres.placerBoss(TypeBoss.ARAIGNEE, this.graphe, this.champ, this.occupation,
+                this.player, null, random);
         if (araignee != null) {
             this.entities.add(araignee);
         }
@@ -246,6 +272,7 @@ public class World {
         }
 
         for (Balle balle : this.balles) {
+            balle.guider(this.entities, this.player);
             balle.update();
             toucher(balle);
         }
@@ -288,8 +315,10 @@ public class World {
         if (this.framesMaintien >= FRAMES_MAINTIEN_COFFRE) {
             this.coffreProche.basculer();
             if (this.coffreProche.fouiller()) {
-                this.objetsAuSol.addAll(GenerateurButin.vider(this.coffreProche, this.graphe, this.objetsAuSol,
-                        this.player.getProgression().getNiveauEffectif(), this.random));
+                int niveau = this.player.getProgression().getNiveauEffectif();
+                this.objetsAuSol.addAll(CARTES.get(this.indexCarte).salleFinale()
+                        ? GenerateurButin.viderPrestige(this.coffreProche, this.graphe, this.objetsAuSol, niveau, this.random)
+                        : GenerateurButin.vider(this.coffreProche, this.graphe, this.objetsAuSol, niveau, this.random));
             }
             this.framesMaintien = 0;
             this.attendreRelachement = true;
@@ -321,7 +350,26 @@ public class World {
         }
         this.mediateurExperience.recompenser(entity);
         entity.retirerDuMonde();
+        if (entity instanceof BossGeant boss && boss.getType() == TypeBoss.BOSS_FINAL) {
+            lacherArmeDuBoss(boss);
+        }
         return true;
+    }
+
+    /**
+     * Pose le Smug Leopold, l'arme unique du boss final, sur la case où il vient de mourir
+     * (ou sous le joueur si cette case n'est pas sur la carte)
+     * @param boss le boss final tué
+     */
+    private void lacherArmeDuBoss(BossGeant boss) {
+        Sommet case_ = this.graphe.GetSommet((int) Math.floor(centreY(boss) / GamePanel.TILE_SIZE),
+                (int) Math.floor(centreX(boss) / GamePanel.TILE_SIZE));
+        if (case_ == null || !this.graphe.estTraversable(case_)) {
+            case_ = caseDuJoueur();
+        }
+        SmugLeopold arme = new SmugLeopold();
+        arme.avecNiveau(this.player.getProgression().getNiveauEffectif());
+        this.objetsAuSol.add(new ArmeAuSol(arme, case_));
     }
 
     /**
@@ -336,18 +384,19 @@ public class World {
     }
 
     /**
-     * Arrête la balle si elle touche un mur, ou blesse le premier monstre qu'elle touche
+     * Arrête la balle si elle touche un mur (sauf si elle les traverse), ou blesse le premier monstre
+     * qu'elle peut toucher ; une balle perforante continue alors sa course
      * @param balle la balle à tester
      */
     private void toucher(Balle balle) {
         double x = balle.getPosition().getX();
         double y = balle.getPosition().getY();
-        if (!this.collisionChecker.estLibre(x, y)) {
+        if (!balle.traverseMurs() && !this.collisionChecker.estLibre(x, y)) {
             balle.desactiver();
             return;
         }
         for (Entity entity : this.entities) {
-            if (entity == this.player || entity.estMort()) {
+            if (entity == this.player || entity.estMort() || !balle.peutToucher(entity)) {
                 continue;
             }
             Rectangle hitbox = entity.getHitbox();
@@ -355,23 +404,24 @@ public class World {
             double haut = entity.getPosition().getY() + hitbox.y;
             if (x >= gauche && x < gauche + hitbox.width && y >= haut && y < haut + hitbox.height) {
                 entity.subirDegats(balle.getDegats());
-                if (balle.getEffet() != null) {
-                    appliquerEffet(balle, entity);
+                for (Effet effet : balle.getEffets()) {
+                    appliquerEffet(effet, balle, entity);
                 }
-                balle.desactiver();
+                balle.apresImpact(entity);
                 return;
             }
         }
     }
 
     /**
-     * Applique l'effet d'une balle d'arme épique ou mythique à l'entité qu'elle vient de toucher
+     * Applique un effet d'une balle d'arme épique ou mythique à l'entité qu'elle vient de toucher
      * (l'effet Guérison agit sur le joueur, pas à l'impact)
-     * @param balle la balle, dont l'effet n'est pas null
+     * @param effet l'effet à appliquer
+     * @param balle la balle qui a touché
      * @param touchee l'entité touchée, qui a déjà subi les dégâts de la balle
      */
-    private void appliquerEffet(Balle balle, Entity touchee) {
-        switch (balle.getEffet()) {
+    private void appliquerEffet(Effet effet, Balle balle, Entity touchee) {
+        switch (effet) {
             case SOIN -> {
                 if (touchee.estMort()) {
                     this.player.soignerParArme(PV_SOIN_PAR_MONSTRE_TUE);

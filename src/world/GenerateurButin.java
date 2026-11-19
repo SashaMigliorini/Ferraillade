@@ -3,7 +3,9 @@ package world;
 import graphe.Coordonnees;
 import graphe.Graphe;
 import graphe.Sommet;
+import inventaire.Bouclier;
 import objet.ArmeAuSol;
+import objet.BouclierAuSol;
 import objet.ObjetAuSol;
 import weapon.ClumsyRoger;
 import weapon.DrunkenRaymond;
@@ -37,6 +39,10 @@ public final class GenerateurButin {
     private static final List<Supplier<Weapon>> ARMES = List.of(
             GreasyGustave::new, FilthyNorbert::new, SweatyGerard::new, DrunkenRaymond::new, ClumsyRoger::new
     );
+    // Coffre de prestige (salle du boss final) : nombre d'armes, toutes différentes, en plus d'un bouclier
+    private static final int NB_ARMES_PRESTIGE = 3;
+    // Coffre de prestige : chances sur 100 qu'un objet soit mythique plutôt qu'épique
+    private static final int CHANCE_MYTHIQUE_PRESTIGE = 35;
     private static final int[][] DIRECTIONS = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 
     private GenerateurButin() {}
@@ -68,6 +74,42 @@ public final class GenerateurButin {
             }
         }
         return butin;
+    }
+
+    /**
+     * Tire le contenu d'un coffre de prestige : NB_ARMES_PRESTIGE armes différentes et un bouclier,
+     * tous épiques ou mythiques (jamais de soin), posés sur les cases libres les plus proches du coffre
+     * @param coffre le coffre qui vient d'être ouvert
+     * @param graphe le graphe de la carte
+     * @param objetsExistants les objets déjà posés, pour ne pas en empiler deux sur la même case
+     * @param niveau le niveau du joueur : les armes sorties du coffre sont de ce niveau
+     * @param random la source de hasard
+     * @return les objets posés (moins que prévu seulement si la carte manque de cases libres)
+     */
+    public static List<ObjetAuSol> viderPrestige(Coffre coffre, Graphe graphe, Collection<ObjetAuSol> objetsExistants,
+                                                 int niveau, Random random) {
+        List<Sommet> cases = casesLibresAutour(coffre, graphe, objetsExistants, NB_ARMES_PRESTIGE + 1);
+        List<Supplier<Weapon>> armesRestantes = new ArrayList<>(ARMES);
+        List<ObjetAuSol> butin = new ArrayList<>(cases.size());
+        for (int i = 0; i < cases.size(); i++) {
+            if (i == 0) {
+                butin.add(new BouclierAuSol(Bouclier.aleatoire(rareteDePrestige(random), random), cases.get(i)));
+            } else {
+                Weapon arme = armesRestantes.remove(random.nextInt(armesRestantes.size())).get();
+                arme.avecRarete(rareteDePrestige(random), Effet.tirer(random)).avecNiveau(niveau);
+                butin.add(new ArmeAuSol(arme, cases.get(i)));
+            }
+        }
+        return butin;
+    }
+
+    /**
+     * Rareté d'un objet de coffre de prestige : épique, ou mythique avec CHANCE_MYTHIQUE_PRESTIGE chances sur 100
+     * @param random la source de hasard
+     * @return Rarete.EPIQUE ou Rarete.MYTHIQUE
+     */
+    private static Rarete rareteDePrestige(Random random) {
+        return random.nextInt(100) < CHANCE_MYTHIQUE_PRESTIGE ? Rarete.MYTHIQUE : Rarete.EPIQUE;
     }
 
     /**

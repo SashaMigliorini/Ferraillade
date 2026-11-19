@@ -2,15 +2,17 @@ package world;
 
 import algoparcour.ChampDeDistances;
 import algoparcour.ChampDeDistancesBloc;
-import entity.AraigneeGeante;
+import entity.BossGeant;
 import entity.Monstre;
 import entity.Player;
+import entity.TypeBoss;
 import entity.TypeMonstre;
 import graphe.Graphe;
 import graphe.Sommet;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 
@@ -20,8 +22,8 @@ import java.util.Random;
 public final class GenerateurMonstres {
     // Distance minimale (en cases à parcourir) entre un monstre et le joueur au départ
     private static final int DISTANCE_MIN = 12;
-    // Distance minimale (en pas de bloc) entre l'araignée géante et le joueur au départ
-    private static final int DISTANCE_MIN_ARAIGNEE = 15;
+    // Distance minimale (en pas de bloc) entre un boss et le joueur au départ
+    private static final int DISTANCE_MIN_BOSS = 15;
 
     private GenerateurMonstres() {}
 
@@ -51,32 +53,49 @@ public final class GenerateurMonstres {
     }
 
     /**
-     * Place l'araignée géante, au niveau effectif du joueur, sur un bloc de cases libres choisi au hasard, à au moins DISTANCE_MIN_ARAIGNEE pas
-     * du joueur et relié à lui par des passages assez larges pour elle
+     * Place un boss, au niveau effectif du joueur, sur un bloc de cases libres à au moins DISTANCE_MIN_BOSS pas
+     * du joueur et relié à lui par des passages assez larges pour lui.
+     * Sans case de référence, le bloc est choisi au hasard ; sinon c'est le bloc valide le plus proche de cette case.
+     * @param type l'espèce du boss
      * @param graphe le graphe de la carte (les coffres doivent déjà y être bloqués)
      * @param champ le champ de distances des monstres, déjà calculé depuis la case du joueur
      * @param occupation la grille des cases réservées
      * @param player le joueur à poursuivre
+     * @param pres la case près de laquelle poser le boss, ou null pour un bloc au hasard
      * @param random la source de hasard
-     * @return l'araignée, ou null si la carte n'a aucun emplacement assez grand
+     * @return le boss, ou null si aucun bloc ne convient
      */
-    public static AraigneeGeante placerAraignee(Graphe graphe, ChampDeDistances champ, GrilleOccupation occupation,
-                                                Player player, Random random) {
-        ChampDeDistancesBloc champBloc = new ChampDeDistancesBloc(graphe, AraigneeGeante.TAILLE_CASES);
+    public static BossGeant placerBoss(TypeBoss type, Graphe graphe, ChampDeDistances champ, GrilleOccupation occupation,
+                                       Player player, Sommet pres, Random random) {
+        ChampDeDistancesBloc champBloc = new ChampDeDistancesBloc(graphe, BossGeant.TAILLE_CASES);
         champBloc.calculer(champ.getSource());
         List<Sommet> candidats = new ArrayList<>();
         for (Sommet sommet : graphe.getSommetsTraversables()) {
             int distance = champBloc.distance(sommet.getCoordonnees().ligne(), sommet.getCoordonnees().colonne());
-            if (distance >= DISTANCE_MIN_ARAIGNEE && distance != ChampDeDistancesBloc.INACCESSIBLE) {
+            if (distance >= DISTANCE_MIN_BOSS && distance != ChampDeDistancesBloc.INACCESSIBLE) {
                 candidats.add(sommet);
             }
         }
         if (candidats.isEmpty()) {
             return null;
         }
-        // Placée avant les monstres : toutes les cases sont encore libres
-        Sommet ancre = candidats.get(random.nextInt(candidats.size()));
-        return new AraigneeGeante(niveauEnnemis(player), ancre, graphe, champ, champBloc, occupation, player);
+        // Placé avant les monstres : toutes les cases sont encore libres
+        Sommet ancre = pres == null
+                ? candidats.get(random.nextInt(candidats.size()))
+                : Collections.min(candidats, Comparator.comparingInt(sommet -> ecartCarre(sommet, pres)));
+        return new BossGeant(type, niveauEnnemis(player), ancre, graphe, champ, champBloc, occupation, player);
+    }
+
+    /**
+     * Carré de la distance à vol d'oiseau entre deux cases, en cases
+     * @param a la première case
+     * @param b la seconde case
+     * @return l'écart au carré
+     */
+    private static int ecartCarre(Sommet a, Sommet b) {
+        int dl = a.getCoordonnees().ligne() - b.getCoordonnees().ligne();
+        int dc = a.getCoordonnees().colonne() - b.getCoordonnees().colonne();
+        return dl * dl + dc * dc;
     }
 
     /**

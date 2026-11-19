@@ -34,6 +34,22 @@ public final class GenerateurCoffres {
      */
     public static List<Coffre> generer(int nombre, Graphe graphe, CollisionChecker collisionChecker,
                                        Sommet caseJoueur, Collection<Sommet> casesReservees, Random random) {
+        return generer(nombre, null, graphe, collisionChecker, caseJoueur, casesReservees, random);
+    }
+
+    /**
+     * Comme generer, mais tous les coffres sont de l'espèce demandée
+     * @param nombre le nombre de coffres voulus
+     * @param espece l'espèce de tous les coffres, ou null pour la tirer au hasard pour chacun
+     * @param graphe le graphe de la carte (modifié : les cases des coffres sont bloquées)
+     * @param collisionChecker le vérificateur de collisions (les coffres y deviennent solides)
+     * @param caseJoueur la case de départ du joueur, autour de laquelle rien n'est posé
+     * @param casesReservees cases à laisser libres, ni occupées ni touchées par un coffre (ex. devant les portes)
+     * @param random la source de hasard
+     * @return les coffres créés
+     */
+    public static List<Coffre> generer(int nombre, TypeCoffre espece, Graphe graphe, CollisionChecker collisionChecker,
+                                       Sommet caseJoueur, Collection<Sommet> casesReservees, Random random) {
         List<Sommet> candidats = new ArrayList<>(graphe.getSommetsTraversables());
         Collections.shuffle(candidats, random);
         TypeCoffre[] especes = TypeCoffre.values();
@@ -43,7 +59,7 @@ public final class GenerateurCoffres {
             if (coffres.size() == nombre) {
                 break;
             }
-            TypeCoffre type = especes[random.nextInt(especes.length)];
+            TypeCoffre type = espece != null ? espece : especes[random.nextInt(especes.length)];
             if (!estEmplacementValide(sommet, type.getLargeurCases(), graphe, caseJoueur, casesReservees)) {
                 continue;
             }

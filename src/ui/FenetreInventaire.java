@@ -307,7 +307,7 @@ public class FenetreInventaire {
         switch (objet) {
             case Weapon arme -> {
                 lignes.add(arme.getRarete().getNom().toUpperCase()
-                        + (arme.getEffet() == null ? "" : "  " + arme.getEffet().getNom().toUpperCase()));
+                        + (arme.getNomEffet() == null ? "" : "  " + arme.getNomEffet().toUpperCase()));
                 lignes.add("NIVEAU " + arme.getNiveau());
                 lignes.add("DEGATS " + arme.getDegats());
                 // 3600 images par minute à 60 images/s

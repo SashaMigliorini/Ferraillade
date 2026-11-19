@@ -145,6 +145,32 @@ public class Inventaire {
     }
 
     /**
+     * Indique s'il reste une place pour un bouclier ramassé : la case de bouclier ou une case du sac
+     * @return true si ajouterBouclier le prendrait
+     */
+    public boolean veutBouclier() {
+        return getBouclier() == null || premiereCaseLibre(Zone.SAC) != null;
+    }
+
+    /**
+     * Range un bouclier ramassé : il est porté si la case de bouclier est vide, sinon il va dans le sac
+     * @param bouclier le bouclier ramassé
+     * @return true si le bouclier a été rangé
+     */
+    public boolean ajouterBouclier(Bouclier bouclier) {
+        if (getBouclier() == null) {
+            equiperBouclier(bouclier);
+            return true;
+        }
+        Emplacement libre = premiereCaseLibre(Zone.SAC);
+        if (libre == null) {
+            return false;
+        }
+        cases[Zone.SAC.ordinal()][libre.index()] = bouclier;
+        return true;
+    }
+
+    /**
      * Enregistre l'objet à prévenir chaque fois que le bouclier porté change
      * (déplacement dans la fenêtre d'inventaire, équipement)
      * @param ecouteur reçoit le nouveau bouclier porté (null si la case est vide)

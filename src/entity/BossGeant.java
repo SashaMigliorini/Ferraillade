@@ -15,31 +15,25 @@ import java.awt.Rectangle;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Araignée géante : le boss de chaque carte. Elle occupe un bloc de 2x2 cases, lente mais très résistante,
- * et frappe fort. Comme les monstres, elle avance case par case en réservant tout son bloc,
- * mais suit son propre champ de distances : elle ne s'engage jamais dans un couloir trop étroit pour elle.
+ * Boss géant (araignée géante, boss final…), dont l'apparence et les caractéristiques viennent de son TypeBoss.
+ * Il occupe un bloc de 2x2 cases, très résistant, et frappe fort. Comme les monstres, il avance case par case
+ * en réservant tout son bloc, mais suit son propre champ de distances : il ne s'engage jamais dans un couloir
+ * trop étroit pour lui.
  */
-public class AraigneeGeante extends Entity {
+public class BossGeant extends Entity {
     // Côté du bloc occupé, en cases
     public static final int TAILLE_CASES = 2;
     private static final int TAILLE = TAILLE_CASES * GamePanel.TILE_SIZE;
-    private static final double VITESSE = 2.0;
-    // PV et dégâts au niveau 1, multipliés ensuite par 1,13^(niveau − 1)
-    private static final int PV_MAX = 60;
-    private static final int DEGATS = 3;
-    // Une morsure par seconde
-    private static final int DELAI_ATTAQUE = 60;
-    // Allonge de l'attaque autour de la hitbox : ses longues pattes portent une demi-case plus loin
+    // Allonge de l'attaque autour de la hitbox : il porte une demi-case plus loin
     private static final int PORTEE_ATTAQUE = GamePanel.TILE_SIZE / 2;
-    // Multiplicateur d'archétype d'un boss : au niveau 1, de quoi passer le niveau 2 à elle seule
-    private static final double MULTIPLICATEUR_EXPERIENCE = 6.0;
 
-    // Corps sans le bout des pattes : marge d'un huitième de case autour du sprite
+    // Corps sans les bords du sprite : marge d'un quart de case tout autour
     private final Rectangle hitbox = new Rectangle(
             GamePanel.TILE_SIZE / 4, GamePanel.TILE_SIZE / 4,
             TAILLE - GamePanel.TILE_SIZE / 2, TAILLE - GamePanel.TILE_SIZE / 2
     );
-    private final AnimationMarche animation = new AnimationMarche("araignee", TAILLE);
+    private final TypeBoss type;
+    private final AnimationMarche animation;
     private final Graphe graphe;
     // Champ des monstres : sa source est la case du joueur, déjà mise à jour par le monde
     private final ChampDeDistances champJoueur;
@@ -47,16 +41,17 @@ public class AraigneeGeante extends Entity {
     private final GrilleOccupation occupation;
     private final Player player;
     private Direction direction = Direction.BAS;
-    // Case haut-gauche du bloc où l'araignée est posée
+    // Case haut-gauche du bloc où le boss est posée
     private Sommet ancre;
-    // Case haut-gauche du prochain bloc à atteindre, null quand elle est posée
+    // Case haut-gauche du prochain bloc à atteindre, null quand il est posé
     private Sommet cible;
     private int recharge = 0;
     private final int niveau;
     private final int degats;
 
     /**
-     * @param niveau le niveau de l'araignée (au moins 1) : PV et dégâts × 1,13^(niveau − 1)
+     * @param type l'espèce du boss (sprites, vitesse, PV, dégâts)
+     * @param niveau le niveau du boss (au moins 1) : PV et dégâts × 1,13^(niveau − 1)
      * @param ancre la case haut-gauche du bloc de départ, dont les cases doivent être libres
      * @param graphe le graphe de la carte
      * @param champJoueur le champ de distances des monstres, dont la source est la case du joueur
@@ -64,13 +59,15 @@ public class AraigneeGeante extends Entity {
      * @param occupation la grille des cases réservées, partagée avec les monstres
      * @param player le joueur à attaquer
      */
-    public AraigneeGeante(int niveau, Sommet ancre, Graphe graphe, ChampDeDistances champJoueur,
-                          ChampDeDistancesBloc champ, GrilleOccupation occupation, Player player) {
+    public BossGeant(TypeBoss type, int niveau, Sommet ancre, Graphe graphe, ChampDeDistances champJoueur,
+                     ChampDeDistancesBloc champ, GrilleOccupation occupation, Player player) {
         super(new Vector2D(ancre.getCoordonnees().colonne() * GamePanel.TILE_SIZE,
                         ancre.getCoordonnees().ligne() * GamePanel.TILE_SIZE),
-                new Vector2D(0, 0), VITESSE, Progression.statistiqueAuNiveau(PV_MAX, Math.max(1, niveau)));
+                new Vector2D(0, 0), type.getVitesse(), Progression.statistiqueAuNiveau(type.getPvMax(), Math.max(1, niveau)));
+        this.type = type;
+        this.animation = new AnimationMarche(type.getSprites(), TAILLE);
         this.niveau = Math.max(1, niveau);
-        this.degats = Progression.statistiqueAuNiveau(DEGATS, this.niveau);
+        this.degats = Progression.statistiqueAuNiveau(type.getDegats(), this.niveau);
         this.ancre = ancre;
         this.graphe = graphe;
         this.champJoueur = champJoueur;
@@ -78,6 +75,14 @@ public class AraigneeGeante extends Entity {
         this.occupation = occupation;
         this.player = player;
         occuperBloc(ancre);
+    }
+
+    /**
+     * Getter de l'espèce du boss
+     * @return le TypeBoss
+     */
+    public TypeBoss getType() {
+        return type;
     }
 
     @Override
@@ -101,7 +106,7 @@ public class AraigneeGeante extends Entity {
      */
     @Override
     public long getExperienceDonnee() {
-        return Progression.experienceEnnemi(MULTIPLICATEUR_EXPERIENCE, niveau);
+        return Progression.experienceEnnemi(type.getMultiplicateurExperience(), niveau);
     }
 
     /**
@@ -142,7 +147,7 @@ public class AraigneeGeante extends Entity {
 
     /**
      * Choisit au hasard un bloc voisin (décalé d'une case) libre et plus proche du joueur
-     * @return l'ancre du bloc suivant, ou null si l'araignée touche le joueur, est bloquée ou sans chemin
+     * @return l'ancre du bloc suivant, ou null si le boss touche le joueur, est bloqué ou sans chemin
      */
     private Sommet choisirCible() {
         Coordonnees a = ancre.getCoordonnees();
@@ -208,7 +213,7 @@ public class AraigneeGeante extends Entity {
     }
 
     /**
-     * Libère les cases tenues par l'araignée quand elle est tuée
+     * Libère les cases tenues par le boss quand il est tué
      */
     @Override
     public void retirerDuMonde() {
@@ -217,7 +222,7 @@ public class AraigneeGeante extends Entity {
     }
 
     /**
-     * Mord le joueur s'il est à portée, au plus une fois toutes les DELAI_ATTAQUE images
+     * Frappe le joueur s'il est à portée, au plus une fois toutes les type.getDelaiAttaque() images
      */
     private void attaquer() {
         if (recharge > 0) {
@@ -228,11 +233,11 @@ public class AraigneeGeante extends Entity {
             return;
         }
         player.subirDegats(degats);
-        recharge = DELAI_ATTAQUE;
+        recharge = type.getDelaiAttaque();
     }
 
     /**
-     * Indique si la hitbox du joueur touche celle de l'araignée agrandie de PORTEE_ATTAQUE
+     * Indique si la hitbox du joueur touche celle du boss agrandie de PORTEE_ATTAQUE
      * @return true si le joueur est à portée
      */
     private boolean joueurAPortee() {

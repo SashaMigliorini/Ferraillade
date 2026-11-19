@@ -36,7 +36,7 @@ public class AffichageArme {
         }
         this.nom = arme.getNom().toUpperCase();
         this.detail = arme.getRarete().getNom().toUpperCase()
-                + (arme.getEffet() == null ? "" : "  " + arme.getEffet().getNom().toUpperCase());
+                + (arme.getNomEffet() == null ? "" : "  " + arme.getNomEffet().toUpperCase());
         this.couleur = arme.getRarete().getCouleur();
     }
 

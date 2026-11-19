@@ -3,7 +3,9 @@ package objet;
 import entity.Player;
 import graphe.Sommet;
 import main.GamePanel;
+import weapon.Rarete;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
@@ -56,5 +58,36 @@ public abstract class ObjetAuSol {
         int x = case_.getCoordonnees().colonne() * GamePanel.TILE_SIZE + (GamePanel.TILE_SIZE - TAILLE) / 2;
         int y = case_.getCoordonnees().ligne() * GamePanel.TILE_SIZE + (GamePanel.TILE_SIZE - TAILLE) / 2;
         g2.drawImage(image, x, y, null);
+    }
+
+    /**
+     * Dessine sous l'objet un halo aux couleurs de sa rareté (rien pour une rareté commune).
+     * Le halo pulse doucement ; un objet mythique a en plus un rayon de lumière.
+     * @param g2 le contexte graphique 2D, en coordonnées monde
+     * @param rarete la rareté de l'objet
+     */
+    protected void dessinerHalo(Graphics2D g2, Rarete rarete) {
+        if (rarete == Rarete.COMMUN) {
+            return;
+        }
+        Color couleur = rarete.getCouleur();
+        int p = GamePanel.TILE_SIZE / 16;
+        int caseX = case_.getCoordonnees().colonne() * GamePanel.TILE_SIZE;
+        int caseY = case_.getCoordonnees().ligne() * GamePanel.TILE_SIZE;
+        int centreX = caseX + GamePanel.TILE_SIZE / 2;
+        int centreY = caseY + GamePanel.TILE_SIZE / 2;
+        if (rarete == Rarete.MYTHIQUE) {
+            g2.setColor(new Color(couleur.getRed(), couleur.getGreen(), couleur.getBlue(), 60));
+            g2.fillRect(centreX - 3 * p, caseY - GamePanel.TILE_SIZE, 6 * p, GamePanel.TILE_SIZE * 3 / 2);
+        }
+        // Pulsation d'un pixel d'art, environ une fois par seconde
+        int pulsation = (int) (System.currentTimeMillis() / 500 % 2) * p;
+        int rayonX = 6 * p + pulsation;
+        int rayonY = 3 * p + pulsation / 2;
+        int basY = centreY + 3 * p;
+        g2.setColor(new Color(couleur.getRed(), couleur.getGreen(), couleur.getBlue(), 90));
+        g2.fillOval(centreX - rayonX, basY - rayonY, 2 * rayonX, 2 * rayonY);
+        g2.setColor(couleur);
+        g2.drawOval(centreX - rayonX, basY - rayonY, 2 * rayonX, 2 * rayonY);
     }
 }

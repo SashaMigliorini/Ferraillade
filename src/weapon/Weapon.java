@@ -110,6 +110,23 @@ public abstract class Weapon implements Equipement {
     }
 
     /**
+     * Indique si l'arme profite d'un effet donné (ex. Guérison tant qu'elle est en main)
+     * @param recherche l'effet cherché
+     * @return true si c'est l'effet de l'arme
+     */
+    public boolean aEffet(Effet recherche) {
+        return effet == recherche;
+    }
+
+    /**
+     * Nom de l'effet affiché dans le HUD et l'inventaire
+     * @return le nom de l'effet, ou null si l'arme n'en a pas
+     */
+    public String getNomEffet() {
+        return effet == null ? null : effet.getNom();
+    }
+
+    /**
      * Getter des dégâts infligés par chaque balle, rareté et niveau compris :
      * dégâts de la rareté × 1,13^(niveau − 1), arrondis, jamais sous 1
      * @return les PV retirés par balle
@@ -183,9 +200,19 @@ public abstract class Weapon implements Equipement {
         List<Double> angles = anglesDesBalles(angleVise);
         List<Balle> balles = new ArrayList<>(angles.size());
         for (double angle : angles) {
-            balles.add(new Balle(depart, angle, getDegats(), portee, effet));
+            balles.add(creerBalle(depart, angle));
         }
         return balles;
+    }
+
+    /**
+     * Fabrique une balle de l'arme. Les armes aux balles spéciales redéfinissent cette méthode.
+     * @param depart le point de départ, en coordonnées monde
+     * @param angle la direction de la balle en radians
+     * @return une balle ordinaire portant les dégâts, la portée et l'effet de l'arme
+     */
+    protected Balle creerBalle(Vector2D depart, double angle) {
+        return new Balle(depart, angle, getDegats(), portee, effet);
     }
 
     /**

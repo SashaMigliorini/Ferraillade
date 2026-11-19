@@ -244,6 +244,23 @@ public class Player extends Entity {
     }
 
     /**
+     * Indique s'il reste une place pour un bouclier ramassé (voir Inventaire.veutBouclier)
+     * @return true si l'inventaire le prendrait
+     */
+    public boolean veutBouclier() {
+        return inventaire.veutBouclier();
+    }
+
+    /**
+     * Range un bouclier ramassé dans l'inventaire (voir Inventaire.ajouterBouclier)
+     * @param bouclier le bouclier ramassé
+     * @return true si le bouclier a été rangé
+     */
+    public boolean ajouterBouclier(Bouclier bouclier) {
+        return inventaire.ajouterBouclier(bouclier);
+    }
+
+    /**
      * Soin apporté par une arme (effets Soin et Guérison) : rend des PV et lance l'animation de croix vertes
      * @param pv les PV rendus
      */
@@ -260,7 +277,7 @@ public class Player extends Entity {
      */
     private void appliquerGuerison() {
         Weapon arme = getArme();
-        if (arme == null || arme.getEffet() != Effet.GUERISON || getPv() >= getPvMax()) {
+        if (arme == null || !arme.aEffet(Effet.GUERISON) || getPv() >= getPvMax()) {
             compteurGuerison = 0;
             return;
         }

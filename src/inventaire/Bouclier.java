@@ -48,8 +48,18 @@ public class Bouclier implements Equipement {
      * @return le nouveau bouclier
      */
     public static Bouclier aleatoire(Random random) {
+        return aleatoire(Rarete.tirer(random), random);
+    }
+
+    /**
+     * Crée un bouclier d'un modèle tiré au hasard, avec la rareté demandée
+     * @param rarete la rareté du bouclier
+     * @param random la source de hasard
+     * @return le nouveau bouclier
+     */
+    public static Bouclier aleatoire(Rarete rarete, Random random) {
         Modele[] modeles = Modele.values();
-        return new Bouclier(modeles[random.nextInt(modeles.length)], Rarete.tirer(random));
+        return new Bouclier(modeles[random.nextInt(modeles.length)], rarete);
     }
 
     @Override
