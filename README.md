@@ -45,12 +45,7 @@ mkdir -p out-test && javac -d out-test -cp out:lib/junit-platform-console-standa
 java -jar lib/junit-platform-console-standalone-1.14.4.jar execute -cp out:out-test --scan-classpath out-test
 ```
 
-Les deux plus anciens tests (`ProgressionTest`, `MediateurExperienceTest`) sont encore des classes avec un `main`, que JUnit ne lance pas. Ils se lancent à part :
-
-```bash
-java -cp out:out-test entity.ProgressionTest
-java -cp out:out-test world.MediateurExperienceTest
-```
+Le lanceur affiche l'arbre des tests (✔ ou ✘ pour chacun) puis un résumé, et se termine avec un code d'erreur si un test échoue.
 
 ## Commandes
 
