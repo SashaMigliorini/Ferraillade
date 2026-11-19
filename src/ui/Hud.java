@@ -46,7 +46,8 @@ public class Hud {
 
     /**
      * Dessine le panneau de santé : libellé "PV", grande barre de vie et compteur "pv/pvMax",
-     * puis, juste en dessous, la barre bleue du bouclier, toujours plus courte que celle de la vie.
+     * puis, juste en dessous, la barre bleue du bouclier, toujours plus courte que celle de la vie,
+     * suivie, avec un bouclier mythique, de la jauge orange de recharge de son explosion.
      * Doit être appelée en coordonnées écran, sans la translation de la caméra.
      * @param g2 le contexte graphique 2D
      */
@@ -87,6 +88,21 @@ public class Hud {
         PolicePixel.dessiner(g2, compteurBouclier,
                 barreX + (largeurBouclier - PolicePixel.largeur(compteurBouclier, petitTexte)) / 2,
                 bouclierY + (hauteurBouclier - PolicePixel.hauteur(petitTexte)) / 2, petitTexte);
+
+        // Jauge de l'explosion dans la place laissée à droite du bouclier : se remplit pendant la recharge
+        if (player.aUneExplosion()) {
+            int jaugeX = barreX + largeurBouclier + 2 * p;
+            int largeurJauge = largeurBarre - largeurBouclier - 2 * p;
+            int attente = player.getAttenteExplosion();
+            int charge = Player.RECHARGE_EXPLOSION - attente;
+            BarreDeVie.dessiner(g2, jaugeX, bouclierY, largeurJauge, hauteurBouclier,
+                    charge, Player.RECHARGE_EXPLOSION, charge, BarreDeVie.Teinte.EXPERIENCE);
+            // Secondes restantes arrondies au-dessus, pour n'afficher 0 qu'une fois prête
+            String texteJauge = attente == 0 ? "PRET" : (attente + 59) / 60 + "S";
+            PolicePixel.dessiner(g2, texteJauge,
+                    jaugeX + (largeurJauge - PolicePixel.largeur(texteJauge, petitTexte)) / 2,
+                    bouclierY + (hauteurBouclier - PolicePixel.hauteur(petitTexte)) / 2, petitTexte);
+        }
 
         // Panneau de l'arme, collé sous celui de la santé et aussi large que lui
         int armeY = marge - bord + panneauHauteur + 2 * p;

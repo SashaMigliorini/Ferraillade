@@ -4,6 +4,7 @@ import algoparcour.ChampDeDistances;
 import entity.BossGeant;
 import entity.Entity;
 import entity.Player;
+import entity.Progression;
 import entity.TypeBoss;
 import entity.TypeMonstre;
 import graphe.Graphe;
@@ -46,6 +47,8 @@ public class World {
     private static final int PV_SOIN_PAR_MONSTRE_TUE = 1;
     // Effet Électrique : distance maximale du saut de l'arc, en pixels
     private static final double PORTEE_ECLAIR = 3 * GamePanel.TILE_SIZE;
+    // Explosion du bouclier mythique : rayon de 2 mètres (1 mètre = 1 tuile) autour du centre du joueur
+    private static final double RAYON_EXPLOSION = 2 * GamePanel.TILE_SIZE;
     // Cartes reliées en boucle : la porte « suivante » de l'une mène à la porte « précédente » de l'autre
     private static final List<Carte> CARTES = List.of(
             new Carte("/res/map/bl2.txt", Porte.Cote.DROITE, Porte.Cote.GAUCHE, false),
@@ -78,6 +81,8 @@ public class World {
     private final List<Balle> balles;
     // Arcs des armes électriques, visibles quelques images
     private final List<Eclair> eclairs = new ArrayList<>();
+    // Ondes des explosions de bouclier, visibles quelques images
+    private final List<Explosion> explosions = new ArrayList<>();
     private final MouseHandler mouseHandler;
     private final Camera camera = new Camera();
     private final KeyHandler keyHandler;
@@ -255,6 +260,7 @@ public class World {
                 entity.update();
             }
         }
+        exploser();
         this.camera.centrerSur(this.player);
         interagirAvecCoffres();
         ramasserObjets();
@@ -281,6 +287,10 @@ public class World {
             eclair.update();
         }
         this.eclairs.removeIf(eclair -> !eclair.isActive());
+        for (Explosion explosion : this.explosions) {
+            explosion.update();
+        }
+        this.explosions.removeIf(explosion -> !explosion.isActive());
         // Les monstres tués disparaissent ; le joueur reste pour l'écran Game Over
         this.entities.removeIf(this::retirerSiMort);
     }
@@ -326,7 +336,7 @@ public class World {
     }
 
     /**
-     * Applique et retire l'objet (soin ou arme) posé sur la case du joueur, s'il peut le ramasser
+     * Applique et retire l'objet (soin, arme ou bouclier) posé sur la case du joueur, s'il peut le ramasser
      */
     private void ramasserObjets() {
         Sommet caseJoueur = caseDuJoueur();
@@ -464,6 +474,33 @@ public class World {
     }
 
     /**
+     * Bouclier mythique : dès qu'un monstre vivant entre dans le rayon et que l'explosion est rechargée,
+     * tous les monstres à moins de RAYON_EXPLOSION du joueur subissent la capacité du bouclier,
+     * augmentée selon le niveau effectif du joueur, en dégâts
+     */
+    private void exploser() {
+        double x = centreX(this.player);
+        double y = centreY(this.player);
+        List<Entity> touchees = new ArrayList<>();
+        for (Entity entity : this.entities) {
+            if (entity != this.player && !entity.estMort()
+                    && Math.hypot(centreX(entity) - x, centreY(entity) - y) <= RAYON_EXPLOSION) {
+                touchees.add(entity);
+            }
+        }
+        if (touchees.isEmpty() || !this.player.declencherExplosion()) {
+            return;
+        }
+        // Même courbe que les PV des monstres, au niveau effectif du joueur : l'explosion reste utile en avançant
+        int degats = Progression.statistiqueAuNiveau(this.player.getInventaire().getBouclier().getCapacite(),
+                this.player.getNiveau());
+        for (Entity entity : touchees) {
+            entity.subirDegats(degats);
+        }
+        this.explosions.add(new Explosion(x, y, RAYON_EXPLOSION));
+    }
+
+    /**
      * Abscisse monde du centre du sprite d'une entité
      */
     private static double centreX(Entity entity) {
@@ -525,6 +562,9 @@ public class World {
         }
         for (Eclair eclair : this.eclairs) {
             eclair.render(g2);
+        }
+        for (Explosion explosion : this.explosions) {
+            explosion.render(g2);
         }
         // Indication par-dessus tout le reste : touche E ou jauge de maintien
         if (this.coffreProche != null) {

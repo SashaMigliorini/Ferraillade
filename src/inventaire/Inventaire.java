@@ -1,20 +1,10 @@
 package inventaire;
 
-import weapon.ClumsyRoger;
-import weapon.DrunkenRaymond;
-import weapon.Effet;
-import weapon.FilthyNorbert;
-import weapon.GreasyGustave;
-import weapon.Rarete;
-import weapon.RecklessHubert;
-import weapon.SweatyGerard;
 import weapon.Weapon;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Inventaire du joueur : 3 armes portées, 1 bouclier porté et un sac de 10 places (armes ou boucliers)
@@ -65,11 +55,6 @@ public class Inventaire {
      * @param index sa position dans la zone, à partir de 0
      */
     public record Emplacement(Zone zone, int index) {}
-
-    private static final List<Supplier<Weapon>> ARMES = List.of(
-            RecklessHubert::new, GreasyGustave::new, FilthyNorbert::new,
-            SweatyGerard::new, DrunkenRaymond::new, ClumsyRoger::new
-    );
 
     private final Equipement[][] cases = new Equipement[Zone.values().length][];
     // Arme principale, toujours rangée dans une case d'arme portée ; null si aucune arme n'est portée
@@ -344,35 +329,5 @@ public class Inventaire {
         Equipement deplace = get(depart);
         return deplace != null && !depart.equals(arrivee)
                 && arrivee.zone().accepte(deplace) && depart.zone().accepte(get(arrivee));
-    }
-
-    /**
-     * Remplit l'inventaire d'objets tirés au hasard, pour tester la fenêtre :
-     * 3 armes portées, 1 bouclier porté, et un sac rempli aux deux tiers environ
-     * @param random la source de hasard
-     */
-    public void remplirAleatoirement(Random random) {
-        for (int i = 0; i < NB_ARMES; i++) {
-            cases[Zone.ARMES.ordinal()][i] = armeAleatoire(random);
-        }
-        equiperBouclier(Bouclier.aleatoire(random));
-        for (int i = 0; i < NB_SAC; i++) {
-            int tirage = random.nextInt(3);
-            cases[Zone.SAC.ordinal()][i] = switch (tirage) {
-                case 0 -> armeAleatoire(random);
-                case 1 -> Bouclier.aleatoire(random);
-                default -> null;
-            };
-        }
-        definirArmeCourante((Weapon) cases[Zone.ARMES.ordinal()][0]);
-    }
-
-    /**
-     * Crée une arme tirée au hasard, avec une rareté (et un effet si elle est épique ou mythique)
-     * @param random la source de hasard
-     * @return la nouvelle arme
-     */
-    private static Weapon armeAleatoire(Random random) {
-        return ARMES.get(random.nextInt(ARMES.size())).get().avecRarete(Rarete.tirer(random), Effet.tirer(random));
     }
 }

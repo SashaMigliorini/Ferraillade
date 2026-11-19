@@ -5,7 +5,8 @@ import weapon.Rarete;
 import java.util.Random;
 
 /**
- * Bouclier rangeable dans l'inventaire : sa capacité (points de bouclier) dépend de son modèle et de sa rareté
+ * Bouclier rangeable dans l'inventaire : sa capacité (points de bouclier) dépend de son modèle et de sa rareté.
+ * Chaque rareté augmente la capacité ; seul le mythique déclenche en plus une explosion autour du joueur.
  */
 public class Bouclier implements Equipement {
     /**
@@ -35,7 +36,7 @@ public class Bouclier implements Equipement {
 
     /**
      * @param modele le modèle du bouclier
-     * @param rarete sa rareté, qui multiplie sa capacité comme les dégâts d'une arme
+     * @param rarete sa rareté, qui multiplie sa capacité
      */
     public Bouclier(Modele modele, Rarete rarete) {
         this.modele = modele;
@@ -82,6 +83,21 @@ public class Bouclier implements Equipement {
      * @return le nombre de points de bouclier
      */
     public int getCapacite() {
-        return rarete.appliquer(modele.capaciteBase);
+        // Propre aux boucliers : l'épique, sans effet ici, doit quand même être plus résistant que le rare
+        double multiplicateur = switch (rarete) {
+            case COMMUN -> 1.0;
+            case RARE -> 1.5;
+            case EPIQUE -> 2.0;
+            case MYTHIQUE -> 3.0;
+        };
+        return (int) Math.ceil(modele.capaciteBase * multiplicateur);
+    }
+
+    /**
+     * Indique si le bouclier déclenche une explosion autour du joueur
+     * @return true pour un bouclier mythique
+     */
+    public boolean aUneExplosion() {
+        return rarete == Rarete.MYTHIQUE;
     }
 }

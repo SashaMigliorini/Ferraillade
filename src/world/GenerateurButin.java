@@ -29,12 +29,14 @@ import java.util.function.Supplier;
 /**
  * Tire le contenu d'un coffre qu'on vient d'ouvrir et le pose au sol autour de lui.
  * Un coffre contient de 1 à NB_MAX_OBJETS objets : des armes, jamais deux fois la même dans un coffre,
- * et des objets de soin, identiques ou non.
+ * des boucliers et des objets de soin, identiques ou non.
  */
 public final class GenerateurButin {
-    private static final int NB_MAX_OBJETS = 6;
+    private static final int NB_MAX_OBJETS = 8;
     // Chances sur 100 qu'un objet du coffre soit une arme (tant qu'il reste des armes à tirer), sinon un soin
     private static final int CHANCE_ARME = 35;
+    // Chances sur 100 qu'un objet du coffre (qui n'est pas une arme) soit un bouclier, sinon un soin
+    private static final int CHANCE_BOUCLIER = 20;
     // Armes trouvables dans les coffres : toutes sauf le Reckless Hubert, que le joueur a dès le départ
     private static final List<Supplier<Weapon>> ARMES = List.of(
             GreasyGustave::new, FilthyNorbert::new, SweatyGerard::new, DrunkenRaymond::new, ClumsyRoger::new
@@ -69,6 +71,8 @@ public final class GenerateurButin {
                 // Chaque arme sort avec une rareté tirée au hasard, et un effet si elle est épique ou mythique
                 arme.avecRarete(Rarete.tirer(random), Effet.tirer(random)).avecNiveau(niveau);
                 butin.add(new ArmeAuSol(arme, case_));
+            } else if (random.nextInt(100) < CHANCE_BOUCLIER) {
+                butin.add(new BouclierAuSol(Bouclier.aleatoire(random), case_));
             } else {
                 butin.add(GenerateurObjetsSoin.creerAuHasard(case_, random));
             }

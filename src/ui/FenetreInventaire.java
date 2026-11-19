@@ -317,6 +317,9 @@ public class FenetreInventaire {
             case Bouclier bouclier -> {
                 lignes.add(bouclier.getRarete().getNom().toUpperCase());
                 lignes.add("CAPACITE " + bouclier.getCapacite());
+                if (bouclier.aUneExplosion()) {
+                    lignes.add("EXPLOSION");
+                }
             }
             default -> lignes.add(objet.getRarete().getNom().toUpperCase());
         }

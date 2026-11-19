@@ -7,7 +7,6 @@ import main.GamePanel;
 import math.Vector2D;
 import ui.AnimationSoin;
 import weapon.Effet;
-import weapon.Rarete;
 import weapon.RecklessHubert;
 import weapon.Weapon;
 import world.CollisionChecker;
@@ -45,6 +44,10 @@ public class Player extends Entity {
     private int attenteRecharge = 0;
     private int compteurRecharge = 0;
 
+    // Explosion du bouclier mythique : prête au départ, puis 30 s d'attente entre deux explosions
+    public static final int RECHARGE_EXPLOSION = 30 * 60;
+    private int attenteExplosion = 0;
+
     // Effet Guérison : un PV rendu toutes les FRAMES_PAR_PV_GUERISON images tant que l'arme est en main
     private static final int FRAMES_PAR_PV_GUERISON = 120;
     private int compteurGuerison = 0;
@@ -57,7 +60,7 @@ public class Player extends Entity {
     private int compteurSoin = 0;
 
     /**
-     * Le joueur commence niveau 1, avec le Reckless Hubert et un Rusty Bernard commun, bouclier plein
+     * Le joueur commence niveau 1, avec seulement un Reckless Hubert commun et sans bouclier
      * @param pvMax les PV maximum au niveau 1, qui croissent ensuite avec le niveau effectif
      */
     public Player(Vector2D position, Vector2D velocity, double speed, int pvMax, KeyHandler keyHandler, CollisionChecker collisionChecker) {
@@ -69,8 +72,6 @@ public class Player extends Entity {
         this.collisionChecker = collisionChecker;
         this.inventaire.ajouterArme(new RecklessHubert());
         this.inventaire.setEcouteurBouclier(this::changerBouclier);
-        this.inventaire.equiperBouclier(new Bouclier(Bouclier.Modele.RUSTY_BERNARD, Rarete.COMMUN));
-        this.pvBouclier = this.pvBouclierMax;
     }
 
     /**
@@ -187,6 +188,35 @@ public class Player extends Entity {
             compteurRecharge = 0;
             pvBouclier++;
         }
+    }
+
+    /**
+     * Consomme l'explosion du bouclier si elle est disponible, et relance sa recharge de 30 s
+     * @return true si le joueur, vivant, porte un bouclier mythique dont l'explosion est rechargée
+     */
+    public boolean declencherExplosion() {
+        if (estMort() || attenteExplosion > 0 || !aUneExplosion()) {
+            return false;
+        }
+        attenteExplosion = RECHARGE_EXPLOSION;
+        return true;
+    }
+
+    /**
+     * Indique si le bouclier porté est mythique et peut donc exploser
+     * @return true avec un bouclier mythique
+     */
+    public boolean aUneExplosion() {
+        Bouclier bouclier = inventaire.getBouclier();
+        return bouclier != null && bouclier.aUneExplosion();
+    }
+
+    /**
+     * Getter du temps restant avant que l'explosion soit de nouveau disponible
+     * @return le nombre d'images restantes, 0 si elle est prête
+     */
+    public int getAttenteExplosion() {
+        return attenteExplosion;
     }
 
     /**
@@ -342,6 +372,9 @@ public class Player extends Entity {
         // Toutes les armes portées rechargent, même celles qui ne sont pas en main
         for (Weapon arme : inventaire.getArmesPortees()) {
             arme.update();
+        }
+        if (attenteExplosion > 0) {
+            attenteExplosion--;
         }
         if (!estMort()) {
             rechargerBouclier();

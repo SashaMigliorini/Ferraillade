@@ -16,7 +16,6 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Toolkit;
 import java.awt.image.BufferStrategy;
-import java.util.Random;
 
 /**
  * Moteur du jeu : boucle à pas fixe et rendu actif.
@@ -67,7 +66,6 @@ public class GamePanel extends Canvas implements Runnable {
         this.world = new World(this.keyHandler, this.mouseHandler);
         // La fenêtre affiche l'inventaire du joueur : l'arme choisie dedans est celle qu'il tient en jeu
         Inventaire inventaire = this.world.getPlayer().getInventaire();
-        inventaire.remplirAleatoirement(new Random());
         this.fenetreInventaire = new FenetreInventaire(inventaire);
         this.hud = new Hud(this.world.getPlayer());
     }
