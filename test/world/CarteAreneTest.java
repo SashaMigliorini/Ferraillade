@@ -53,15 +53,11 @@ class CarteAreneTest {
     }
 
     @Test
-    void lesPortesNordEtSudSontTrouveesAuMilieuDuBord() {
+    void laPorteNordEstTrouveeAuMilieuDuBord() {
         Porte nord = Porte.trouver(tileManager, graphe, depuisApparition, Porte.Cote.HAUT, 3);
-        Porte sud = Porte.trouver(tileManager, graphe, depuisApparition, Porte.Cote.BAS, 0);
         assertNotNull(nord);
-        assertNotNull(sud);
-        // Portes de 2 cases encastrées dans le bord, centrées sur les colonnes 24 et 25
+        // Porte de 2 cases encastrée dans le bord, centrée sur les colonnes 24 et 25
         assertEquals(0, nord.getZone().y);
         assertEquals(24 * 64, nord.getZone().x);
-        assertEquals(49 * 64, sud.getZone().y);
-        assertEquals(24 * 64, sud.getZone().x);
     }
 }

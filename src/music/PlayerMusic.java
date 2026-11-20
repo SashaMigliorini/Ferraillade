@@ -10,7 +10,7 @@ import java.net.URL;
  */
 public class PlayerMusic {
     public PlayerMusic() {
-        String filepath = "/res/music/Borderlands 2 (UST) - Main Menu Theme.wav";
+        String filepath = "/res/music/musique.wav";
         PlayMusic(filepath);
     }
 

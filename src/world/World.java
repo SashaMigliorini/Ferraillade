@@ -49,14 +49,15 @@ public class World {
     private static final double PORTEE_ECLAIR = 3 * GamePanel.TILE_SIZE;
     // Explosion du bouclier mythique : rayon de 2 mètres (1 mètre = 1 tuile) autour du centre du joueur
     private static final double RAYON_EXPLOSION = 2 * GamePanel.TILE_SIZE;
-    // Cartes reliées en boucle : la porte « suivante » de l'une mène à la porte « précédente » de l'autre
+    // Cartes reliées en chemin linéaire : la porte « suivante » de l'une mène à la porte « précédente » de la suivante.
+    // La carte de départ n'a pas de porte précédente et la salle du boss, au bout du chemin, pas de porte suivante.
     private static final List<Carte> CARTES = List.of(
-            new Carte("/res/map/bl2.txt", Porte.Cote.DROITE, Porte.Cote.GAUCHE, false),
+            new Carte("/res/map/depart.txt", Porte.Cote.DROITE, null, false),
             new Carte("/res/map/desert.txt", Porte.Cote.BAS, Porte.Cote.HAUT, false),
-            new Carte("/res/map/hyperion.txt", Porte.Cote.DROITE, Porte.Cote.HAUT, false),
+            new Carte("/res/map/station.txt", Porte.Cote.DROITE, Porte.Cote.HAUT, false),
             new Carte("/res/map/ruines.txt", Porte.Cote.BAS, Porte.Cote.GAUCHE, false),
-            // Salle du boss final : on y entre par le nord, la sortie au sud ramène à bl2
-            new Carte("/res/map/arene.txt", Porte.Cote.BAS, Porte.Cote.HAUT, true)
+            // Salle du boss final : cul-de-sac au bout du chemin, on y entre par le nord (depuis ruines)
+            new Carte("/res/map/arene.txt", null, Porte.Cote.HAUT, true)
     );
     // Case (ligne, colonne) où le joueur apparaît au lancement ; sert aussi de référence pour placer les portes
     private static final int LIGNE_APPARITION = 10;
@@ -67,8 +68,8 @@ public class World {
     /**
      * Une carte du monde et les côtés où sont encastrées ses deux portes
      * @param chemin le chemin du fichier de la carte dans les ressources
-     * @param coteSuivante le côté de la porte vers la carte suivante
-     * @param cotePrecedente le côté de la porte vers la carte précédente
+     * @param coteSuivante le côté de la porte vers la carte suivante, null pour la dernière carte
+     * @param cotePrecedente le côté de la porte vers la carte précédente, null pour la première carte
      * @param salleFinale true pour la salle du boss final : ni monstre, ni araignée, ni soin, seulement
      *                    le boss final et NB_COFFRES_PRESTIGE coffres rouges au butin épique ou mythique
      */
@@ -145,17 +146,9 @@ public class World {
         // Portes cherchées avant les coffres : leur emplacement ne dépend que de la carte
         ChampDeDistances depuisApparition = new ChampDeDistances(this.graphe);
         depuisApparition.calculer(this.graphe.GetSommet(LIGNE_APPARITION, COLONNE_APPARITION));
-        int nbCartes = CARTES.size();
         this.portes = new ArrayList<>(2);
-        for (Porte porte : List.of(
-                Porte.trouver(this.tileManager, this.graphe, depuisApparition, carte.coteSuivante(), (index + 1) % nbCartes),
-                Porte.trouver(this.tileManager, this.graphe, depuisApparition, carte.cotePrecedente(), (index - 1 + nbCartes) % nbCartes))) {
-            if (porte != null) {
-                this.portes.add(porte);
-            } else {
-                System.err.println("Aucun muret pour une porte sur " + carte.chemin());
-            }
-        }
+        ajouterPorte(carte, carte.coteSuivante(), carteSuivante(index), depuisApparition);
+        ajouterPorte(carte, carte.cotePrecedente(), cartePrecedente(index), depuisApparition);
 
         Vector2D arrivee = new Vector2D(COLONNE_APPARITION * GamePanel.TILE_SIZE, LIGNE_APPARITION * GamePanel.TILE_SIZE);
         for (Porte porte : this.portes) {
@@ -209,6 +202,60 @@ public class World {
         this.entities.addAll(GenerateurMonstres.generer(GenerateurMonstres.typesAleatoires(NB_MONSTRES, random),
                 this.graphe, this.champ, this.occupation, this.player, random));
         this.camera.centrerSur(this.player);
+    }
+
+    /**
+     * Cherche et ajoute aux portes de la carte courante celle qui mène à la carte cible, s'il y en a une
+     * @param carte la carte courante
+     * @param cote le côté de la porte, null si la carte n'a pas de porte dans cette direction
+     * @param carteCible l'indice de la carte vers laquelle mène la porte, -1 s'il n'y en a pas
+     * @param depuisApparition les distances depuis le point d'apparition
+     */
+    private void ajouterPorte(Carte carte, Porte.Cote cote, int carteCible, ChampDeDistances depuisApparition) {
+        if (cote == null || carteCible < 0) {
+            return;
+        }
+        Porte porte = Porte.trouver(this.tileManager, this.graphe, depuisApparition, cote, carteCible);
+        if (porte != null) {
+            this.portes.add(porte);
+        } else {
+            System.err.println("Aucun muret pour une porte sur " + carte.chemin());
+        }
+    }
+
+    /**
+     * Indice de la carte suivante sur le chemin du jeu
+     * @param index l'indice d'une carte dans CARTES
+     * @return l'indice de la carte suivante, ou -1 si la carte n'a pas de porte suivante (fin du chemin)
+     */
+    static int carteSuivante(int index) {
+        return index + 1 < CARTES.size() && CARTES.get(index).coteSuivante() != null ? index + 1 : -1;
+    }
+
+    /**
+     * Indice de la carte précédente sur le chemin du jeu
+     * @param index l'indice d'une carte dans CARTES
+     * @return l'indice de la carte précédente, ou -1 si la carte n'a pas de porte précédente (début du chemin)
+     */
+    static int cartePrecedente(int index) {
+        return index > 0 && CARTES.get(index).cotePrecedente() != null ? index - 1 : -1;
+    }
+
+    /**
+     * Indique si une carte est la salle du boss final
+     * @param index l'indice d'une carte dans CARTES
+     * @return true pour la salle du boss final
+     */
+    static boolean estSalleFinale(int index) {
+        return CARTES.get(index).salleFinale();
+    }
+
+    /**
+     * Nombre de cartes du monde
+     * @return la taille de CARTES
+     */
+    static int nbCartes() {
+        return CARTES.size();
     }
 
     /**

@@ -20,7 +20,7 @@ import java.util.Set;
  * Elle s'ouvre toujours vers l'intérieur de la carte, devant 2 cases de sol accessibles.
  */
 public class Porte {
-    // Numéros des tuiles de muret pouvant accueillir une porte (mur désertique, mur d'Hyperion, brique)
+    // Numéros des tuiles de muret pouvant accueillir une porte (mur désertique, mur de station, brique)
     private static final Set<Integer> MURETS = Set.of(1, 3, 5);
 
     /**

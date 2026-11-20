@@ -16,12 +16,12 @@ package entity;
  */
 public class Progression {
     /**
-     * Modes de partie de Borderlands 2 (Normal, True Vault Hunter Mode, Ultimate Vault Hunter Mode)
+     * Modes de partie, du plus facile au plus difficile (Normal, Tonton du Barbecue, Roi du Camping Ultime)
      */
     public enum ModePartie {
         NORMAL,
-        TRUE_VAULT_HUNTER,
-        ULTIMATE_VAULT_HUNTER
+        TONTON_DU_BARBECUE,
+        ROI_DU_CAMPING_ULTIME
     }
 
     private static final int NIVEAU_MAX_PERSONNAGE = 80;

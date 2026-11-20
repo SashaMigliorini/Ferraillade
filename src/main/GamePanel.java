@@ -7,6 +7,8 @@ import ui.CompteurFps;
 import ui.EcranGameOver;
 import ui.FenetreInventaire;
 import ui.Hud;
+import ui.MenuPause;
+import ui.MenuPrincipal;
 import world.World;
 
 import java.awt.Canvas;
@@ -32,22 +34,27 @@ public class GamePanel extends Canvas implements Runnable {
     public static final int SCREEN_HEIGHT = TILE_SIZE * MAX_SCREEN_ROW;
 
     private final double FPS = 60;
-    // Durée d'affichage de l'écran Game Over avant la fermeture du jeu (3 secondes)
-    private static final int DUREE_GAME_OVER = 180;
     // Mises à jour rattrapées au plus d'affilée après un ralentissement, pour ne pas geler l'affichage
     private static final int RATTRAPAGE_MAX = 5;
     private volatile Thread gameThread;
     private final KeyHandler keyHandler;
     private final MouseHandler mouseHandler;
-    private final World world;
-    private final Hud hud;
-    // Fenêtre de gestion du butin, remplie au hasard pour l'instant (pas encore reliée au joueur)
-    private final FenetreInventaire fenetreInventaire;
-    // Curseur actuellement affiché : flèche dans l'inventaire, viseur en jeu
+    // Monde, HUD et inventaire sont recréés quand le joueur recommence une partie après sa mort
+    private World world;
+    private Hud hud;
+    // Fenêtre de gestion du butin : elle affiche l'inventaire du joueur
+    private FenetreInventaire fenetreInventaire;
+    // Menu d'options ouvert avec M, qui met le jeu en pause
+    private final MenuPause menuPause = new MenuPause();
+    // Menu affiché au lancement : le monde reste figé derrière tant que le joueur n'a pas choisi « Jouer »
+    private final MenuPrincipal menuPrincipal = new MenuPrincipal();
+    private boolean enMenuPrincipal = true;
+    // Curseur actuellement affiché : flèche dans l'inventaire ou le menu, viseur en jeu
     private boolean curseurInventaire;
     private final CompteurFps compteurFps = new CompteurFps();
-    // Images restantes avant la fermeture, -1 tant que le joueur est en vie
-    private int framesGameOver = -1;
+    // Fenêtre proposant de recommencer ou de quitter, affichée à la mort du joueur
+    private final EcranGameOver ecranGameOver = new EcranGameOver();
+    private boolean gameOver;
 
     public GamePanel() {
         this.setPreferredSize(new Dimension(SCREEN_WIDTH, SCREEN_HEIGHT));
@@ -60,9 +67,17 @@ public class GamePanel extends Canvas implements Runnable {
         this.addMouseListener(this.mouseHandler);
         this.addMouseMotionListener(this.mouseHandler);
         this.addMouseWheelListener(this.mouseHandler);
-        // Viseur en croix pour indiquer où part le tir
-        this.setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+        // Flèche dans le menu principal ; le viseur en croix n'apparaît qu'une fois la partie lancée
+        this.curseurInventaire = true;
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
         this.setFocusable(true);
+        nouvellePartie();
+    }
+
+    /**
+     * Crée un nouveau monde (première carte, joueur neuf) ainsi que le HUD et l'inventaire qui lui sont liés
+     */
+    private void nouvellePartie() {
         this.world = new World(this.keyHandler, this.mouseHandler);
         // La fenêtre affiche l'inventaire du joueur : l'arme choisie dedans est celle qu'il tient en jeu
         Inventaire inventaire = this.world.getPlayer().getInventaire();
@@ -124,28 +139,44 @@ public class GamePanel extends Canvas implements Runnable {
      * Méthode qui met à jour les données du jeu
      */
     public void update() {
-        if (this.framesGameOver < 0) {
-            // Inventaire ouvert : le monde est en pause et la souris sert à déplacer les objets
+        if (this.enMenuPrincipal) {
+            // M et I ne doivent rien ouvrir tant que la partie n'a pas commencé
+            this.keyHandler.fermerFenetres();
+            if (this.menuPrincipal.update(this.keyHandler, this.mouseHandler)) {
+                this.enMenuPrincipal = false;
+            }
+            return;
+        }
+        if (!this.gameOver) {
+            // Menu de pause ou inventaire ouvert : le monde est en pause et la souris sert à l'interface
+            this.menuPause.update(this.keyHandler, this.mouseHandler);
+            boolean menuOuvert = this.keyHandler.isMenuOuvert();
             boolean inventaireOuvert = this.keyHandler.isInventaireOuvert();
             this.fenetreInventaire.update(inventaireOuvert, this.mouseHandler);
-            if (inventaireOuvert != this.curseurInventaire) {
-                this.curseurInventaire = inventaireOuvert;
-                this.setCursor(Cursor.getPredefinedCursor(inventaireOuvert ? Cursor.DEFAULT_CURSOR : Cursor.CROSSHAIR_CURSOR));
+            boolean enPause = menuOuvert || inventaireOuvert;
+            if (enPause != this.curseurInventaire) {
+                this.curseurInventaire = enPause;
+                this.setCursor(Cursor.getPredefinedCursor(enPause ? Cursor.DEFAULT_CURSOR : Cursor.CROSSHAIR_CURSOR));
             }
-            if (inventaireOuvert) {
+            if (enPause) {
                 return;
             }
             this.world.update();
             this.hud.update();
             if (this.world.getPlayer().estMort()) {
-                this.framesGameOver = DUREE_GAME_OVER;
+                this.gameOver = true;
+                this.ecranGameOver.ouvrir();
+                // Flèche pour choisir dans la fenêtre de Game Over
+                this.curseurInventaire = true;
+                this.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
             }
             return;
         }
-        // Monde figé : on laisse l'écran Game Over affiché puis on ferme le jeu
-        this.framesGameOver--;
-        if (this.framesGameOver <= 0) {
-            System.exit(0);
+        // Monde figé : on attend que le joueur choisisse de recommencer ou de quitter
+        this.keyHandler.fermerFenetres();
+        if (this.ecranGameOver.update(this.keyHandler, this.mouseHandler)) {
+            nouvellePartie();
+            this.gameOver = false;
         }
     }
     /**
@@ -179,14 +210,23 @@ public class GamePanel extends Canvas implements Runnable {
         Graphics2D g2Monde = (Graphics2D) g2.create();
         this.world.render(g2Monde);
         g2Monde.dispose();
+        if (this.enMenuPrincipal) {
+            this.menuPrincipal.render(g2);
+            if (this.keyHandler.isAfficherFps()) {
+                this.compteurFps.render(g2);
+            }
+            return;
+        }
         // L'interface est dessinée en coordonnées écran, sans la caméra du monde
         this.hud.render(g2);
-        if (this.keyHandler.isInventaireOuvert() && this.framesGameOver < 0) {
+        if (this.keyHandler.isInventaireOuvert() && !this.gameOver) {
             this.fenetreInventaire.render(g2);
         }
-        if (this.framesGameOver >= 0) {
-            int secondesRestantes = (int) Math.ceil(this.framesGameOver / FPS);
-            EcranGameOver.render(g2, secondesRestantes);
+        if (this.keyHandler.isMenuOuvert() && !this.gameOver) {
+            this.menuPause.render(g2, this.keyHandler);
+        }
+        if (this.gameOver) {
+            this.ecranGameOver.render(g2);
         }
         if (this.keyHandler.isAfficherFps()) {
             this.compteurFps.render(g2);

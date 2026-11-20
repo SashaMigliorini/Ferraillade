@@ -20,7 +20,7 @@ public class TileManager {
     private int[][] mapTileNum = new int[0][0];
 
     /**
-     * @param cheminCarte le chemin de la carte à charger dans les ressources (ex. "/res/map/bl2.txt")
+     * @param cheminCarte le chemin de la carte à charger dans les ressources (ex. "/res/map/depart.txt")
      */
     public TileManager(String cheminCarte) {
         this.tiles = new Tile[16];
@@ -45,11 +45,11 @@ public class TileManager {
         tiles[2].setCollision(true);
 
         tiles[3] = new Tile();
-        tiles[3].setImage(tuile("/res/tiles/hyperionWall.png"));
+        tiles[3].setImage(tuile("/res/tiles/stationWall.png"));
         tiles[3].setCollision(true);
 
         tiles[4] = new Tile();
-        tiles[4].setImage(tuile("/res/tiles/hyperionGround.png"));
+        tiles[4].setImage(tuile("/res/tiles/stationGround.png"));
 
         tiles[5] = new Tile();
         tiles[5].setImage(tuile("/res/tiles/brick.png"));

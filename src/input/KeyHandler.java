@@ -17,6 +17,11 @@ public class KeyHandler implements KeyListener {
     private volatile boolean afficherFps;
     private volatile boolean interagir;
     private volatile boolean inventaireOuvert;
+    private volatile boolean menuOuvert;
+    // Entrée maintenue : valide l'option choisie dans le menu de pause
+    private volatile boolean valider;
+    // Comme pour I : la répétition automatique de M maintenue ne doit pas ouvrir et fermer le menu en boucle
+    private boolean mEnfoncee;
     // Comme pour F3 : la répétition automatique de I maintenue ne doit pas ouvrir et fermer en boucle
     private boolean iEnfoncee;
     // Évite que la répétition automatique de F3 maintenue n'inverse l'affichage en boucle
@@ -43,12 +48,24 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_E) {
             this.interagir = true;
         }
+        if (code == KeyEvent.VK_ENTER) {
+            this.valider = true;
+        }
+        // Le menu de pause passe devant l'inventaire : I est ignorée tant qu'il est ouvert
         if (code == KeyEvent.VK_I && !this.iEnfoncee) {
             this.iEnfoncee = true;
-            this.inventaireOuvert = !this.inventaireOuvert;
+            if (!this.menuOuvert) {
+                this.inventaireOuvert = !this.inventaireOuvert;
+            }
+        }
+        if (code == KeyEvent.VK_M && !this.mEnfoncee) {
+            this.mEnfoncee = true;
+            this.menuOuvert = !this.menuOuvert;
+            this.inventaireOuvert = false;
         }
         if (code == KeyEvent.VK_ESCAPE) {
             this.inventaireOuvert = false;
+            this.menuOuvert = false;
         }
         if (code == KeyEvent.VK_F3 && !this.f3Enfoncee) {
             this.f3Enfoncee = true;
@@ -74,8 +91,14 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_E) {
             this.interagir = false;
         }
+        if (code == KeyEvent.VK_ENTER) {
+            this.valider = false;
+        }
         if (code == KeyEvent.VK_I) {
             this.iEnfoncee = false;
+        }
+        if (code == KeyEvent.VK_M) {
+            this.mEnfoncee = false;
         }
         if (code == KeyEvent.VK_F3) {
             this.f3Enfoncee = false;
@@ -96,6 +119,44 @@ public class KeyHandler implements KeyListener {
      */
     public boolean isInventaireOuvert() {
         return inventaireOuvert;
+    }
+
+    /**
+     * Indique si le menu de pause est ouvert (bascule avec M, fermé par Échap)
+     * @return true si le menu est affiché
+     */
+    public boolean isMenuOuvert() {
+        return menuOuvert;
+    }
+
+    /**
+     * Ferme le menu de pause (option « Reprendre »)
+     */
+    public void fermerMenu() {
+        this.menuOuvert = false;
+    }
+
+    /**
+     * Ferme le menu de pause et l'inventaire (ex. ouverts par M ou I depuis le menu principal)
+     */
+    public void fermerFenetres() {
+        this.menuOuvert = false;
+        this.inventaireOuvert = false;
+    }
+
+    /**
+     * Indique si la touche de validation (Entrée) est maintenue
+     * @return true tant qu'Entrée est enfoncée
+     */
+    public boolean isValider() {
+        return valider;
+    }
+
+    /**
+     * Inverse l'affichage du compteur de FPS (comme F3, depuis le menu de pause)
+     */
+    public void basculerAfficherFps() {
+        this.afficherFps = !this.afficherFps;
     }
 
     /**
