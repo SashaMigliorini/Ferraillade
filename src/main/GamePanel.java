@@ -5,6 +5,7 @@ import inventaire.Inventaire;
 import input.MouseHandler;
 import ui.CompteurFps;
 import ui.EcranGameOver;
+import ui.FenetreCarte;
 import ui.FenetreInventaire;
 import ui.Hud;
 import ui.MenuPause;
@@ -46,6 +47,8 @@ public class GamePanel extends Canvas implements Runnable {
     private FenetreInventaire fenetreInventaire;
     // Menu d'options ouvert avec M, qui met le jeu en pause
     private final MenuPause menuPause = new MenuPause();
+    // Carte de la zone courante ouverte avec C, qui met aussi le jeu en pause
+    private final FenetreCarte fenetreCarte = new FenetreCarte();
     // Menu affiché au lancement : le monde reste figé derrière tant que le joueur n'a pas choisi « Jouer »
     private final MenuPrincipal menuPrincipal = new MenuPrincipal();
     private boolean enMenuPrincipal = true;
@@ -140,7 +143,7 @@ public class GamePanel extends Canvas implements Runnable {
      */
     public void update() {
         if (this.enMenuPrincipal) {
-            // M et I ne doivent rien ouvrir tant que la partie n'a pas commencé
+            // M, I et C ne doivent rien ouvrir tant que la partie n'a pas commencé
             this.keyHandler.fermerFenetres();
             if (this.menuPrincipal.update(this.keyHandler, this.mouseHandler)) {
                 this.enMenuPrincipal = false;
@@ -148,12 +151,12 @@ public class GamePanel extends Canvas implements Runnable {
             return;
         }
         if (!this.gameOver) {
-            // Menu de pause ou inventaire ouvert : le monde est en pause et la souris sert à l'interface
+            // Menu de pause, inventaire ou carte ouvert : le monde est en pause et la souris sert à l'interface
             this.menuPause.update(this.keyHandler, this.mouseHandler);
             boolean menuOuvert = this.keyHandler.isMenuOuvert();
             boolean inventaireOuvert = this.keyHandler.isInventaireOuvert();
             this.fenetreInventaire.update(inventaireOuvert, this.mouseHandler);
-            boolean enPause = menuOuvert || inventaireOuvert;
+            boolean enPause = menuOuvert || inventaireOuvert || this.keyHandler.isCarteOuverte();
             if (enPause != this.curseurInventaire) {
                 this.curseurInventaire = enPause;
                 this.setCursor(Cursor.getPredefinedCursor(enPause ? Cursor.DEFAULT_CURSOR : Cursor.CROSSHAIR_CURSOR));
@@ -221,6 +224,9 @@ public class GamePanel extends Canvas implements Runnable {
         this.hud.render(g2);
         if (this.keyHandler.isInventaireOuvert() && !this.gameOver) {
             this.fenetreInventaire.render(g2);
+        }
+        if (this.keyHandler.isCarteOuverte() && !this.gameOver) {
+            this.fenetreCarte.render(g2, this.world);
         }
         if (this.keyHandler.isMenuOuvert() && !this.gameOver) {
             this.menuPause.render(g2, this.keyHandler);

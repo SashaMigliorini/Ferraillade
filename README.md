@@ -63,7 +63,8 @@ Les touches sont prévues pour un clavier **AZERTY** :
 | `E` (2 s)     | Ouvrir / fermer un coffre |
 | `I`           | Ouvrir / fermer l'inventaire |
 | `M`           | Ouvrir / fermer le menu de pause |
-| `Échap`       | Fermer l'inventaire ou le menu |
+| `C`           | Ouvrir / fermer la carte |
+| `Échap`       | Fermer l'inventaire, la carte ou le menu |
 
 Les diagonales fonctionnent en combinant deux touches (ex. `Z` + `D`). Maintenir le clic gauche tire en continu, au rythme de l'arme.
 Pour quitter, ferme la fenêtre, choisis « Quitter » dans le menu principal, choisis « Quitter le jeu » dans le menu de pause (`M`), ou « Quitter » dans la fenêtre de Game Over.
@@ -74,6 +75,7 @@ Pour quitter, ferme la fenêtre, choisis « Quitter » dans le menu principal, c
 
 - **Fenêtre** : 1024 × 768 px (16 × 12 tuiles de 64 px), non redimensionnable, 60 images/s.
 - **Caméra** : elle suit le joueur sur la carte. Seules les tuiles, entités et balles visibles à l'écran sont dessinées.
+- **Carte** : `C` ouvre la carte de la zone courante en réduit (jeu en pause). Chaque case prend la couleur moyenne de sa tuile (murs, eau et slag assombris) ; le joueur clignote en rouge, la porte suivante est verte, la précédente bleue, les coffres fermés jaunes et les ouverts gris.
 - **Rendu** : la mise à jour et le dessin tournent sur le même thread, dans un double tampon (`BufferStrategy`). Les sprites et tuiles sont mis à l'échelle une seule fois au chargement. `F3` affiche le nombre d'images par seconde en haut à droite.
 - **IA des monstres** : au lieu d'un A* par monstre, un seul parcours en largeur (`ChampDeDistances`) calcule la distance de chaque case jusqu'au joueur, et seulement quand il change de case (≈ 0,03 ms). Chaque monstre descend ensuite vers une case voisine plus proche : le coût par monstre est constant, quel que soit leur nombre.
 - **Collisions** : les murs et le slag bloquent le déplacement. En diagonale contre un obstacle, le joueur glisse le long de celui-ci.
@@ -170,7 +172,7 @@ src/
 ├── objet/        Objets au sol : classe abstraite ObjetAuSol, ArmeAuSol et BouclierAuSol (sortis d'un coffre)
 ├── soin/         Objets de soin : classe abstraite ObjetSoin, pansement, bière et seringue
 ├── inventaire/   Inventaire (3 armes, 1 bouclier, sac de 10), interface Equipement et boucliers
-├── ui/           Interface : HUD du joueur, panneau de l'arme tenue (AffichageArme), barre d'expérience (BarreExperience), célébration de montée de niveau (AnimationNiveau), barres de vie, fenêtre d'inventaire, police pixel
+├── ui/           Interface : HUD du joueur, panneau de l'arme tenue (AffichageArme), barre d'expérience (BarreExperience), célébration de montée de niveau (AnimationNiveau), barres de vie, fenêtre d'inventaire, carte de la zone (FenetreCarte), police pixel
 ├── input/        Gestion du clavier et de la souris
 ├── music/        Lecture de la musique
 ├── asset/        Chargement des images

@@ -644,6 +644,41 @@ public class World {
     }
 
     /**
+     * getter des coffres de la carte courante
+     * @return la liste des coffres
+     */
+    public List<Coffre> getCoffres() {
+        return coffres;
+    }
+
+    /**
+     * getter des portes de la carte courante
+     * @return la liste des portes (vers la carte suivante et la précédente)
+     */
+    public List<Porte> getPortes() {
+        return portes;
+    }
+
+    /**
+     * getter de l'indice de la carte courante sur le chemin du jeu
+     * @return l'indice dans CARTES (0 pour la carte de départ)
+     */
+    public int getIndexCarte() {
+        return indexCarte;
+    }
+
+    /**
+     * Nom de la carte courante, tiré de son fichier (ex. "/res/map/desert.txt" donne "DESERT")
+     * @return le nom en capitales
+     */
+    public String getNomCarte() {
+        String chemin = CARTES.get(this.indexCarte).chemin();
+        String fichier = chemin.substring(chemin.lastIndexOf('/') + 1);
+        int point = fichier.lastIndexOf('.');
+        return (point > 0 ? fichier.substring(0, point) : fichier).toUpperCase();
+    }
+
+    /**
      * getter de l'attribut graphe
      * @return un Graphe
      */

@@ -18,12 +18,15 @@ public class KeyHandler implements KeyListener {
     private volatile boolean interagir;
     private volatile boolean inventaireOuvert;
     private volatile boolean menuOuvert;
+    private volatile boolean carteOuverte;
     // Entrée maintenue : valide l'option choisie dans le menu de pause
     private volatile boolean valider;
     // Comme pour I : la répétition automatique de M maintenue ne doit pas ouvrir et fermer le menu en boucle
     private boolean mEnfoncee;
     // Comme pour F3 : la répétition automatique de I maintenue ne doit pas ouvrir et fermer en boucle
     private boolean iEnfoncee;
+    // Idem pour C : la carte ne doit pas s'ouvrir et se fermer en boucle
+    private boolean cEnfoncee;
     // Évite que la répétition automatique de F3 maintenue n'inverse l'affichage en boucle
     private boolean f3Enfoncee;
 
@@ -56,16 +59,27 @@ public class KeyHandler implements KeyListener {
             this.iEnfoncee = true;
             if (!this.menuOuvert) {
                 this.inventaireOuvert = !this.inventaireOuvert;
+                this.carteOuverte = false;
+            }
+        }
+        // Comme I : C est ignorée sous le menu de pause, et la carte remplace l'inventaire
+        if (code == KeyEvent.VK_C && !this.cEnfoncee) {
+            this.cEnfoncee = true;
+            if (!this.menuOuvert) {
+                this.carteOuverte = !this.carteOuverte;
+                this.inventaireOuvert = false;
             }
         }
         if (code == KeyEvent.VK_M && !this.mEnfoncee) {
             this.mEnfoncee = true;
             this.menuOuvert = !this.menuOuvert;
             this.inventaireOuvert = false;
+            this.carteOuverte = false;
         }
         if (code == KeyEvent.VK_ESCAPE) {
             this.inventaireOuvert = false;
             this.menuOuvert = false;
+            this.carteOuverte = false;
         }
         if (code == KeyEvent.VK_F3 && !this.f3Enfoncee) {
             this.f3Enfoncee = true;
@@ -96,6 +110,9 @@ public class KeyHandler implements KeyListener {
         }
         if (code == KeyEvent.VK_I) {
             this.iEnfoncee = false;
+        }
+        if (code == KeyEvent.VK_C) {
+            this.cEnfoncee = false;
         }
         if (code == KeyEvent.VK_M) {
             this.mEnfoncee = false;
@@ -130,6 +147,14 @@ public class KeyHandler implements KeyListener {
     }
 
     /**
+     * Indique si la carte est ouverte (bascule avec C, fermée par Échap)
+     * @return true si la carte est affichée
+     */
+    public boolean isCarteOuverte() {
+        return carteOuverte;
+    }
+
+    /**
      * Ferme le menu de pause (option « Reprendre »)
      */
     public void fermerMenu() {
@@ -137,11 +162,12 @@ public class KeyHandler implements KeyListener {
     }
 
     /**
-     * Ferme le menu de pause et l'inventaire (ex. ouverts par M ou I depuis le menu principal)
+     * Ferme le menu de pause, l'inventaire et la carte (ex. ouverts par M, I ou C depuis le menu principal)
      */
     public void fermerFenetres() {
         this.menuOuvert = false;
         this.inventaireOuvert = false;
+        this.carteOuverte = false;
     }
 
     /**
