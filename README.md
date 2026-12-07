@@ -1,31 +1,79 @@
-# 2D game
+# 2D Adventure — moteur de jeu 2D en Java, écrit de zéro
 
-Jeu 2D en Java écrit de zéro, sans bibliothèque externe (uniquement Swing/AWT et Java Sound).
+**Shooter top-down / action-RPG** en Java pur (Swing, AWT, Java Sound) : aucune bibliothèque de jeu, aucun moteur, aucun outil de build. Tout est fait à la main : boucle de jeu à pas fixe, caméra, collisions, IA de navigation sur graphe, butin, progression RPG et interfaces.
 
-Tu incarnes un ferrailleur qui explore une carte vue de dessus, poursuivi par vingt monstres qui convergent vers toi grâce à un champ de distances (parcours en largeur sur le graphe de la carte).
+Tu incarnes un ferrailleur qui traverse cinq cartes reliées par des portes, poursuivi par une horde de monstres qui l'encerclent, jusqu'à la salle du boss final. L'approche est orientée **systèmes** : chaque mécanique (navigation, occupation des cases, progression, altérations, butin) est une brique isolée, testable et réglée par des formules explicites.
 
-## Prérequis
+<p align="center">
+  <img src="docs/captures/combat.gif" alt="Combat : la horde converge vers le joueur, araignée géante en approche" width="512">
+</p>
 
-- **JDK 25 ou plus récent** (testé avec OpenJDK 27.0.1.1)
-- Un environnement graphique (le jeu ouvre une fenêtre Swing)
-- Des haut-parleurs ou un casque si tu veux la musique de fond (dépose ton propre fichier dans `src/res/music/musique.wav` ; sans lui, le jeu se lance en silence)
+| Menu principal | Inventaire | Carte de la zone |
+|:---:|:---:|:---:|
+| <img src="docs/captures/menu-principal.png" alt="Menu principal" width="280"> | <img src="docs/captures/inventaire.png" alt="Inventaire avec glisser-déposer" width="280"> | <img src="docs/captures/carte.png" alt="Carte de la zone courante" width="280"> |
 
-Vérifie ta version :
+**En chiffres** : ~9 900 lignes de Java · 0 dépendance à l'exécution · 92 tests JUnit 5 · 5 cartes de 50 × 50 tuiles · 60 mises à jour par seconde.
+
+## Sommaire
+
+- [Briques techniques](#briques-techniques)
+- [Lancer le projet & les tests](#lancer-le-projet--les-tests)
+- [Choix d'architecture & limites assumées](#choix-darchitecture--limites-assumées)
+- [Guide du joueur](#guide-du-joueur) (commandes et mécaniques détaillées)
+- [Structure du projet](#structure-du-projet)
+- [Notes de conception : trois problèmes résolus](docs/problemes-resolus.md)
+
+## Briques techniques
+
+### 1. Navigation des ennemis : champs de distances plutôt qu'un A* par monstre
+
+| Classe | Rôle |
+|---|---|
+| `algoparcour.ChampDeDistances` | Un **parcours en largeur (BFS)** depuis la case du joueur donne la distance de chaque case jusqu'à lui (*flow field*). Recalculé **seulement quand le joueur change de case**, en O(cases), avec une file préallouée réutilisée d'un calcul à l'autre. |
+| `algoparcour.ChampDeDistancesBloc` | Variante pour une entité de **2 × 2 cases** (boss) : les positions sont des « ancres » valables seulement si tout le bloc tient. Le boss contourne donc d'office les couloirs trop étroits, sans cas particulier dans son IA. |
+| `algoparcour.AStar` | A* (heuristique de Manhattan) sur le même graphe. C'était la première version de l'IA ; il est conservé comme référence mais n'est plus appelé par le jeu. |
+
+Chaque monstre ne fait plus qu'une chose : parmi ses 4 voisins, choisir une case **plus proche** du joueur et **libre**. Le coût par monstre est constant, quel que soit leur nombre ; le BFS complet coûte environ 0,03 ms. Les égalités sont départagées au hasard par **échantillonnage par réservoir** (sans allouer de liste), ce qui étale la horde et produit un encerclement émergent au lieu d'une file indienne.
+
+### 2. Graphe, occupation et collisions
+
+| Classe | Rôle |
+|---|---|
+| `graphe.Graphe` / `Sommet` / `Coordonnees` | La carte devient un graphe de cases traversables connectées en 4 directions, indexé en `(ligne, colonne)`. |
+| `world.GrilleOccupation` | **Réservation des cases** : une entité par case. Un monstre réserve sa case cible *avant* de s'y déplacer et libère l'ancienne en arrivant ; les monstres ne se superposent jamais. Le boss réserve ses 4 cases. |
+| `world.CollisionChecker` | Collisions du joueur au pixel près : test des 4 coins de la hitbox à la **position projetée** avant de bouger, glissement le long des murs en diagonale. Hors carte = solide ; les coffres sont des obstacles ajoutés à la volée. |
+
+Deux modèles de déplacement coexistent volontairement : le joueur bouge **librement au pixel** (sensation de contrôle), les ennemis bougent **case par case** (navigation déterministe, aucune superposition, aucun calcul de collision entre monstres).
+
+### 3. Boucle de jeu, monde et découplage
+
+| Classe | Rôle |
+|---|---|
+| `main.GamePanel` | Boucle à **pas fixe** (1/60 s) avec rattrapage borné (au plus 5 mises à jour avant un rendu) : la vitesse du jeu ne dépend pas de celle de l'affichage. Double tampon (`BufferStrategy`), mise à jour et rendu sur le même thread. Machine d'états simple : menu principal, jeu, pause, inventaire, carte, Game Over. |
+| `world.World` | Orchestration d'une image : joueur → portes → champ de distances → ennemis et altérations → coffres et ramassage → tirs, balles, éclairs, explosions → retrait des morts. Caméra centrée sur le joueur, rendu limité à ce qui est visible. |
+| `world.MediateurExperience` | **Médiateur** entre ennemis tués et joueur : quelle que soit la cause de la mort (balle, éclair, brûlure, acide…), tout passe par un seul point (`retirerSiMort`) qui calcule l'expérience. L'ennemi et le joueur ne se connaissent pas. |
+
+### 4. Systèmes RPG
+
+| Module | Rôle |
+|---|---|
+| `entity.Progression` | Niveaux 1 → 80 puis 10 niveaux de surpuissance (OP). Courbe d'expérience `60 × n^2,8 − 60`, statistiques `× 1,13^(niveau − 1)`, pénalité d'écart de niveau `0,88^écart` (plancher 5 %), inspirées de Borderlands 2. Classe sans dépendance graphique, entièrement testée. |
+| `entity.Alterations` | Effets dans la durée (brûlure, acide qui ralentit) : relancer un effet réinitialise sa durée sans cumuler. |
+| `weapon/` | `Weapon` abstraite (dégâts, cadence, portée, rareté, niveau) et une sous-classe par arme qui décide seulement **comment partent les balles**. `Balle` expose des points d'extension (`guider`, `traverseMurs`, `peutToucher`, `apresImpact`) que la `BalleDoree` du boss redéfinit (guidage, perforation). |
+| `inventaire/` | 3 armes, 1 bouclier, sac de 10 cases. L'inventaire est la **source unique de vérité** de l'arme en cours : HUD, molette et fenêtre sont notifiés par écouteurs et ne peuvent pas diverger. |
+| `world.GenerateurButin`, `GenerateurCoffres`, `GenerateurMonstres` | Génération procédurale contrainte : coffres jamais dans un passage, monstres sur des cases reliées au joueur et à au moins 12 pas de lui, butin posé sur les cases libres les plus proches. |
+
+## Lancer le projet & les tests
+
+**Prérequis** : JDK 25 ou plus récent (testé avec OpenJDK 27) et un environnement graphique. Aucun outil de build.
 
 ```bash
-java -version
-```
-
-## Lancer le jeu
-
-Depuis la racine du projet :
-
-```bash
+# Compiler le jeu (les ressources doivent être copiées : elles sont chargées depuis le classpath)
 mkdir -p out && javac -d out $(find src -name "*.java") && cp -r src/res out/
+
+# Lancer
 java -cp out main.Main
 ```
-
-> La copie de `src/res` dans `out/` est indispensable : les images, la carte et la musique sont chargées depuis le classpath (`/res/...`).
 
 Sous Windows (PowerShell) :
 
@@ -34,20 +82,56 @@ javac -d out (Get-ChildItem -Recurse src -Filter *.java).FullName; Copy-Item -Re
 java -cp out main.Main
 ```
 
-Depuis un IDE (IntelliJ, VS Code…), marque `src` comme dossier source et exécute la classe `main.Main`.
+Depuis un IDE (IntelliJ, VS Code…), marque `src` comme dossier source et exécute `main.Main`. La musique de fond est facultative : dépose ton propre fichier dans `src/res/music/musique.wav`, sinon le jeu se lance en silence.
 
-## Lancer les tests
+### Tests
 
-Les tests sont rangés dans `test/`, hors de `src/` : ils ne sont donc pas compilés avec le jeu. Ils utilisent **JUnit 5**, seule bibliothèque externe du projet et réservée aux tests. Le lanceur autonome est fourni dans `lib/` (`junit-platform-console-standalone-1.14.4.jar`). Après avoir compilé le jeu :
+Les tests vivent dans `test/`, hors de `src/`. **JUnit 5** est la seule bibliothèque externe du projet, réservée aux tests ; le lanceur autonome est fourni dans `lib/`. Après avoir compilé le jeu :
 
 ```bash
 mkdir -p out-test && javac -d out-test -cp out:lib/junit-platform-console-standalone-1.14.4.jar $(find test -name "*.java")
-java -jar lib/junit-platform-console-standalone-1.14.4.jar execute -cp out:out-test --scan-classpath out-test
+java -Djava.awt.headless=true -jar lib/junit-platform-console-standalone-1.14.4.jar execute -cp out:out-test --scan-classpath out-test
 ```
 
-Le lanceur affiche l'arbre des tests (✔ ou ✘ pour chacun) puis un résumé, et se termine avec un code d'erreur si un test échoue.
+| Classe de test | Ce qui est vérifié |
+|---|---|
+| `entity.ProgressionTest` | Paliers d'expérience, montée 1 → 80, multi-niveaux d'un coup, blocage au niveau 80, déblocage et bornes des OP, croissance des stats, pénalités d'écart (dont le cas OP 10 contre un ennemi niveau 90 = 27,85 %). |
+| `world.MediateurExperienceTest` | L'expérience va au joueur, se cumule, est pénalisée contre un ennemi plus faible ; le joueur ne se rapporte rien à lui-même. |
+| `world.BossFinalTest` | Caractéristiques et expérience du boss final, apparition au centre de l'arène et loin du joueur, poursuite effective du joueur. |
+| `world.CarteAreneTest` | Carte de la salle finale : 50 × 50, point d'apparition sur du sol, toutes les cases de sol accessibles, porte nord trouvée au milieu du bord. |
+| `world.CheminCartesTest` | Chemin linéaire entre les cartes : pas de porte avant `depart`, salle finale en cul-de-sac, toutes les cartes traversées avant elle, aucun raccourci. |
+| `world.CoffresPrestigeTest` | Coffres de prestige : 3 coffres rouges, butin garanti (tiré 50 fois), posé sur des cases libres distinctes. |
+| `inventaire.BouclierAuSolTest` | Ramassage d'un bouclier : porté si la case est vide (et le joueur prévenu), sinon dans le sac, sinon laissé au sol ; rareté respectée. |
 
-## Commandes
+`-Djava.awt.headless=true` permet de lancer la suite sans écran (CI, SSH). Le lanceur affiche l'arbre des tests puis un résumé, et renvoie un code d'erreur si un test échoue.
+
+## Choix d'architecture & limites assumées
+
+Ce dépôt est un **prototype jouable**, construit pour apprendre en profondeur ce que masquent habituellement les moteurs. Certains choix sont faits pour avancer vite et rester lisible ; ils ont des limites connues.
+
+**Choix assumés**
+
+- **Zéro dépendance.** Écrire soi-même la boucle, les collisions et la navigation est l'objectif pédagogique. Le prix : pas d'accélération matérielle avancée ni d'outillage de build (compilation par `javac` direct).
+- **Découpage par domaines métier** (`algoparcour`, `graphe`, `entity`, `weapon`, `inventaire`, `world`, `ui`) plutôt que par couches techniques : on trouve une mécanique là où on la cherche, et les concepts gardent leur nom métier en français.
+- **Données en enums, comportement en classes.** Espèces de monstres (`TypeMonstre`), boss (`TypeBoss`), raretés, coffres : ajouter un ennemi revient à ajouter une constante et un dossier de sprites, pas une classe.
+- **Tests ciblés sur la logique critique** : progression, expérience, génération de la salle finale, butin garanti, chemin entre les cartes. Ce sont les règles dont une régression casserait l'équilibrage ou bloquerait une partie, et elles sont testables sans fenêtre. Le rendu et les sensations de jeu sont vérifiés en jouant.
+- **Un seul champ de distances partagé** au lieu de N recherches A* : choix guidé par la mesure, il rend le coût de l'IA indépendant du nombre de monstres.
+
+**Limites identifiées et prochains refactorings**
+
+- **`World` concentre trop de responsabilités** (~690 lignes) : chargement de carte, portes, coffres, ramassage, balles, effets d'armes, explosions et rendu. Découpage envisagé : un `GestionnaireCombat` (balles, impacts, éclairs, explosions), un `ChargeurCarte` (peuplement et portes) et un `GestionnaireObjets` (coffres et ramassage), `World` ne gardant que l'ordre de mise à jour.
+- **`FenetreInventaire` mêle modèle d'interaction et dessin** (~390 lignes) : glisser-déposer, survol, infobulle et mise en page dans une même classe. Séparer la disposition (rectangles des cases) du rendu permettrait de tester le glisser-déposer sans écran et de réutiliser les composants (case, infobulle) dans d'autres fenêtres.
+- **Effets d'armes traités par `switch` dans `World`** : un nouvel effet impose de toucher au monde. Une interface d'effet appliquée par la balle ferait de l'ajout un changement local.
+- **Peu de tests sur la navigation et les collisions** : `ChampDeDistances`, `ChampDeDistancesBloc` et `GrilleOccupation` sont purs et faciles à tester sur de petites grilles écrites à la main ; c'est le prochain chantier de tests.
+- **`AStar` n'est plus utilisé** par le jeu : à garder comme référence (comparaison de performances) ou à retirer.
+- **Rendu logiciel Java2D** : suffisant pour 60 images/s à cette échelle, mais un grand nombre de balles (arme du boss) reste le point chaud ; un regroupement des balles par sprite ou un *object pool* seraient les premières optimisations.
+- **Quelques noms hérités** ne suivent pas le `camelCase` (`GetSommet`, `CheckCollision`, `PlayMusic`) et sont gardés tant qu'un renommage global n'est pas fait d'un seul tenant.
+
+Le raisonnement détaillé derrière trois de ces systèmes (navigation, progression, coordination monde / entités / interface) est dans [docs/problemes-resolus.md](docs/problemes-resolus.md).
+
+## Guide du joueur
+
+### Commandes
 
 Les touches sont prévues pour un clavier **AZERTY** :
 
@@ -71,7 +155,7 @@ Pour quitter, ferme la fenêtre, choisis « Quitter » dans le menu principal, c
 
 > Si rien ne bouge, clique dans la fenêtre du jeu pour qu'elle reçoive le clavier.
 
-## Le jeu
+### Mécaniques
 
 - **Fenêtre** : 1024 × 768 px (16 × 12 tuiles de 64 px), non redimensionnable, 60 images/s.
 - **Caméra** : elle suit le joueur sur la carte. Seules les tuiles, entités et balles visibles à l'écran sont dessinées.
@@ -97,7 +181,7 @@ Pour quitter, ferme la fenêtre, choisis « Quitter » dans le menu principal, c
 - **Portes bleutées** : chaque carte a une ou deux portes de 2 cases encastrées dans un muret (mur désertique, mur de station ou brique). Elles sont solides comme le mur et s'ouvrent devant 2 cases de sol accessibles, qu'aucun coffre ne peut boucher. Les cartes sont reliées en un chemin linéaire (`depart` ↔ `desert` ↔ `station` ↔ `ruines` ↔ `arene`) : la carte de départ n'a qu'une porte vers la suite, et la salle du boss final, au bout du chemin, n'a que la porte qui ramène à `ruines`. Il faut donc traverser toutes les cartes, et y gagner de l'expérience et de l'équipement, avant d'affronter le boss : toucher une porte charge la carte associée, et tu arrives devant la porte qui ramène à la carte que tu viens de quitter. Il faut s'en éloigner un peu avant qu'elle puisse se déclencher à nouveau. Tu gardes tes PV, ton bouclier et tes armes ; les monstres, coffres et objets de soin sont tirés à nouveau. Une porte est toujours au même endroit pour une carte donnée : sur le côté choisi dans `CARTES` (`World`), le muret le plus proche du bord puis du milieu de ce bord.
 - **Menu principal** : au lancement, le jeu ne démarre pas tout de suite. Le titre « 2D ADVENTURE » s'affiche sur le monde assombri et figé, avec deux options : « Jouer » lance la partie, « Quitter » ferme la fenêtre. On choisit avec `Z` / `S` puis `Entrée`, ou à la souris (survol puis clic, validé au relâchement pour que le clic ne parte pas en tir). `M` et `I` sont ignorées tant que la partie n'a pas commencé.
 - **Menu de pause** (`M`) : un menu au centre de l'écran fige le jeu et propose trois options : « Reprendre », « Afficher FPS » (oui / non, comme `F3`) et « Quitter le jeu ». On choisit avec `Z` / `S` puis `Entrée`, ou à la souris (survol puis clic). `M` ou `Échap` le referment. Ouvrir le menu ferme l'inventaire, et `I` est ignorée tant que le menu est ouvert.
-- **Inventaire** (`I`) : une fenêtre au centre de l'écran met le jeu en pause et montre 3 cases d'armes portées, 1 case de bouclier et un sac de 10 cases (armes ou boucliers). Les objets se déplacent à la souris par glisser-déposer : lâcher un objet sur une case occupée échange les deux objets. Une case d'arme n'accepte qu'une arme et la case de bouclier qu'un bouclier : le contour de la case visée devient doré si le dépôt est possible, rouge sinon. Chaque case prend la couleur de la rareté de son objet, et le survol d'un objet affiche son nom, sa rareté, son effet et ses caractéristiques (dégâts, cadence et portée, ou capacité du bouclier). À droite, l'encadré « ARME EN COURS » montre en grand l'arme principale avec ses caractéristiques, et un repère doré la signale dans sa case. Un clic sur une arme portée en fait l'arme en cours. Une arme qui passe du sac à l'équipement (déposée sur une case d'arme, ou échangée avec une arme portée) devient l'arme en cours. Si l'arme en cours est rangée dans le sac, la première arme encore portée prend sa place. L'arme en cours est celle que le joueur tient en jeu : la choisir dans la fenêtre, la molette (qui passe d'une arme portée à l'autre) et le panneau d'arme du HUD restent toujours d'accord. Sans arme portée, le joueur ne peut plus tirer et le HUD affiche « AUCUNE ARME ». Le bouclier porté (case de bouclier) donne sa capacité aux points de bouclier du joueur ; sans bouclier, la capacité tombe à 0 et les dégâts vont directement aux PV. Changer de bouclier garde les points actuels (plafonnés à la nouvelle capacité) : il faut ensuite attendre la recharge, on ne peut donc pas remplir son bouclier en l'échangeant. Le joueur commence avec un Rusty Bernard commun (15 points). Pour l'instant, l'inventaire est rempli au hasard au lancement pour les tests. Trois boucliers existent : Rusty Bernard, Grumpy Odette et Lazy Marcel, dont la capacité est multipliée par la rareté comme les dégâts des armes.
+- **Inventaire** (`I`) : une fenêtre au centre de l'écran met le jeu en pause et montre 3 cases d'armes portées, 1 case de bouclier et un sac de 10 cases (armes ou boucliers). Les objets se déplacent à la souris par glisser-déposer : lâcher un objet sur une case occupée échange les deux objets. Une case d'arme n'accepte qu'une arme et la case de bouclier qu'un bouclier : le contour de la case visée devient doré si le dépôt est possible, rouge sinon. Chaque case prend la couleur de la rareté de son objet, et le survol d'un objet affiche son nom, sa rareté, son effet et ses caractéristiques (dégâts, cadence et portée, ou capacité du bouclier). À droite, l'encadré « ARME EN COURS » montre en grand l'arme principale avec ses caractéristiques, et un repère doré la signale dans sa case. Un clic sur une arme portée en fait l'arme en cours. Une arme qui passe du sac à l'équipement (déposée sur une case d'arme, ou échangée avec une arme portée) devient l'arme en cours. Si l'arme en cours est rangée dans le sac, la première arme encore portée prend sa place. L'arme en cours est celle que le joueur tient en jeu : la choisir dans la fenêtre, la molette (qui passe d'une arme portée à l'autre) et le panneau d'arme du HUD restent toujours d'accord. Sans arme portée, le joueur ne peut plus tirer et le HUD affiche « AUCUNE ARME ». Le bouclier porté (case de bouclier) donne sa capacité aux points de bouclier du joueur ; sans bouclier, la capacité tombe à 0 et les dégâts vont directement aux PV. Changer de bouclier garde les points actuels (plafonnés à la nouvelle capacité) : il faut ensuite attendre la recharge, on ne peut donc pas remplir son bouclier en l'échangeant. Le joueur commence avec le seul *Reckless Hubert* et sans bouclier : tout le reste se trouve dans les coffres. Trois boucliers existent : Rusty Bernard, Grumpy Odette et Lazy Marcel, dont la capacité est multipliée par la rareté comme les dégâts des armes.
 
   | Objet     | Sprite              | Effet                                   | Rareté |
   |-----------|---------------------|-----------------------------------------|--------|
@@ -112,7 +196,7 @@ Pour quitter, ferme la fenêtre, choisis « Quitter » dans le menu principal, c
 - **Niveau des ennemis** : chaque monstre (et l'araignée géante) prend le niveau effectif du joueur au moment où il apparaît et le garde ensuite. Ses PV et ses dégâts valent `valeur de l'espèce × 1,13^(niveau − 1)`, arrondis (`Progression.statistiqueAuNiveau`).
 - **Expérience des ennemis tués** (`world.MediateurExperience`) : `XP = xpBase × multiplicateur d'archétype × niveau^1,8 × pénalité d'écart de niveau`, avec `xpBase = 60` et un archétype par espèce (Glouton × 1, Pillard × 1,3, Crocard × 0,75, Araignée géante × 6, Boss final × 15). La pénalité vaut 1 si l'ennemi est au moins du niveau effectif du joueur, sinon `0,88^écart` (au moins 5 %) : tuer des ennemis trop faibles rapporte peu. Quand le monde retire un ennemi mort, quelle que soit la cause (balle, éclair, brûlure, acide…), le médiateur lit l'expérience brute et le niveau de l'ennemi, applique la pénalité et donne le résultat au joueur (`Player.gagnerExperience`). L'ennemi et le joueur ne se connaissent pas : seul le médiateur fait le lien. Il faut environ six monstres pour passer le niveau 2.
 
-- **Bouclier** : comme dans Borderlands 2, le joueur porte un bouclier dont la capacité vient du bouclier équipé dans l'inventaire (15 points au départ), affiché par une barre bleue sous la barre de vie (toujours plus courte qu'elle, quel que soit son maximum). Les dégâts vident d'abord le bouclier, puis le surplus passe aux PV. Après 3 secondes sans être touché, le bouclier se recharge à raison de 5 points par seconde.
+- **Bouclier** : comme dans Borderlands 2, le joueur porte un bouclier dont la capacité vient du bouclier équipé dans l'inventaire (aucun au départ), affiché par une barre bleue sous la barre de vie (toujours plus courte qu'elle, quel que soit son maximum). Les dégâts vident d'abord le bouclier, puis le surplus passe aux PV. Après 3 secondes sans être touché, le bouclier se recharge à raison de 5 points par seconde.
 
 - **Dégâts** : quand un monstre te touche, il retire des points à ton bouclier puis à tes PV selon son espèce (voir le tableau). La portion de PV perdue reste affichée en clair dans la barre puis se vide progressivement.
 
@@ -178,6 +262,9 @@ src/
 ├── asset/        Chargement des images
 ├── math/         Vecteurs 2D
 └── res/          Sprites (personnages, armes, boucliers, coffres, soins, portes), tuiles, cartes (.txt) et musique
+test/             Tests JUnit 5, hors de src/
+lib/              Lanceur JUnit autonome (tests uniquement)
+docs/             Captures d'écran et notes de conception
 ```
 
 Les cartes sont des fichiers texte dans `src/res/map/` : chaque nombre correspond à l'indice d'une tuile.
@@ -200,3 +287,7 @@ Cartes disponibles (50 × 50 tuiles, toutes les cases de sol accessibles depuis 
 - `arene.txt` : salle du boss final. Une antichambre à piliers, éclairée de braseros, s'ouvre par un portail de 6 cases sur une grande arène circulaire en briques : anneau de piliers et de bassins de scories, autel central entouré d'eau. C'est un cul-de-sac au bout du chemin : on y entre par la porte nord (depuis `ruines`), qui est aussi la seule sortie. Les passages font au moins 4 cases de large pour qu'un boss de 2 × 2 cases puisse circuler partout. Ni monstre, ni araignée, ni objet de soin : seulement le boss final, au centre de l'arène, et 3 coffres rouges de prestige, chacun donnant à coup sûr 1 bouclier et 3 armes différentes, tous épiques (65 %) ou mythiques (35 %).
 
 L'ordre des cartes et le côté de chacune de leurs portes sont définis par la liste `CARTES` de `World`. Une nouvelle carte doit avoir une case de sol en (ligne 10, colonne 10), le point d'apparition au lancement, et, de chaque côté choisi (`null` = pas de porte), deux cases de muret côte à côte avec du sol accessible devant.
+
+## Licence
+
+Code distribué sous licence [MIT](LICENSE).
