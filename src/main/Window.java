@@ -10,7 +10,7 @@ public class Window {
     private final JFrame view;
 
     public Window() {
-        this.view = new JFrame("2D Adventure");
+        this.view = new JFrame("Ferraillade");
         this.view.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         this.view.setResizable(false);
     }

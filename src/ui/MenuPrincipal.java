@@ -18,7 +18,7 @@ public class MenuPrincipal {
     private static final Color BORD = new Color(0x5a, 0x48, 0x38);
     private static final Color SELECTION = new Color(0xf5, 0xd0, 0x8a);
     private static final Color FOND_SELECTION = new Color(0x3a, 0x2c, 0x20);
-    private static final String TITRE = "2D ADVENTURE";
+    private static final String TITRE = "FERRAILLADE";
 
     private static final int JOUER = 0;
     private static final int QUITTER = 1;
