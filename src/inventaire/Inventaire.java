@@ -234,20 +234,20 @@ public class Inventaire {
 
     /**
      * Indique si ramasser une arme apporte quelque chose : un modèle absent de l'inventaire (s'il reste
-     * une case libre), ou une version plus rare d'un modèle déjà rangé
+     * une case libre), ou une version de niveau supérieur (ou plus rare) d'un modèle déjà rangé
      * @param arme l'arme au sol
      * @return true si ajouterArme la prendrait
      */
     public boolean veutArme(Weapon arme) {
         Emplacement meme = emplacementDuModele(arme);
         if (meme != null) {
-            return get(meme).getRarete().compareTo(arme.getRarete()) < 0;
+            return estMeilleure(arme, (Weapon) get(meme));
         }
         return premiereCaseLibre(Zone.ARMES) != null || premiereCaseLibre(Zone.SAC) != null;
     }
 
     /**
-     * Range une arme ramassée. Une version plus rare remplace l'ancienne dans sa case ; sinon l'arme va
+     * Range une arme ramassée. Une version meilleure remplace l'ancienne dans sa case ; sinon l'arme va
      * dans la première case d'arme portée libre (et devient l'arme principale), à défaut dans le sac.
      * @param arme l'arme ramassée
      * @return true si l'arme a été rangée
@@ -260,7 +260,8 @@ public class Inventaire {
         if (meme != null) {
             Equipement ancienne = get(meme);
             cases[meme.zone().ordinal()][meme.index()] = arme;
-            if (ancienne == armeCourante) {
+            // Remplaçante d'une arme portée : elle est équipée directement, l'ancienne disparaît
+            if (meme.zone() == Zone.ARMES || ancienne == armeCourante) {
                 definirArmeCourante(arme);
             }
             return true;
@@ -274,6 +275,19 @@ public class Inventaire {
             cases[Zone.SAC.ordinal()][libre.index()] = arme;
         }
         return true;
+    }
+
+    /**
+     * Indique si une arme du même modèle est meilleure qu'une autre : niveau supérieur, ou à niveau égal rareté supérieure
+     * @param nouvelle l'arme ramassée
+     * @param ancienne l'arme déjà rangée
+     * @return true si la nouvelle remplace l'ancienne
+     */
+    private boolean estMeilleure(Weapon nouvelle, Weapon ancienne) {
+        if (nouvelle.getNiveau() != ancienne.getNiveau()) {
+            return nouvelle.getNiveau() > ancienne.getNiveau();
+        }
+        return ancienne.getRarete().compareTo(nouvelle.getRarete()) < 0;
     }
 
     /**
